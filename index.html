@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>VSAS Admin UI Prototype</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css"
+    rel="stylesheet">
+  <style>
+    body { min-height: 100vh; }
+    .sidebar {
+      width: 220px;
+      position: fixed;
+      top: 0; bottom: 0;
+      background-color: #343a40;
+      color: white;
+      padding-top: 1rem;
+    }
+    .sidebar a {
+      color: #ccc;
+      display: block;
+      padding: 0.75rem 1rem;
+      text-decoration: none;
+    }
+    .sidebar a:hover {
+      background-color: #495057;
+      color: white;
+    }
+    .content {
+      margin-left: 220px;
+      padding: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN PAGE (shown when not logged in) -->
+  <div id="loginPage" class="container" style="max-width: 400px; margin-top: 100px;">
+    <h2 class="mb-4">Login to VSAS</h2>
+    <form id="loginForm">
+      <div class="mb-3">
+        <label for="username" class="form-label">Username</label>
+        <input type="text" id="username" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label for="password" class="form-label">Password</label>
+        <input type="password" id="password" class="form-control" required>
+      </div>
+      <button type="submit" class="btn btn-primary">Login</button>
+    </form>
+  </div>
+
+  <!-- MAIN UI (hidden initially) -->
+  <div id="mainUI" style="display: none;">
+    <!-- Sidebar -->
+    <nav class="sidebar">
+      <div class="sidebar-header px-3 mb-4">
+        <h5>VSAS Admin</h5>
+      </div>
+      <a href="#" onclick="showSection('dashboard')">Dashboard</a>
+      <a href="#" onclick="showSection('userMgmt')">User Management</a>
+      <a href="#" onclick="showSection('scrollMgmt')">Scroll Management</a>
+      <a href="#" onclick="showSection('seeker')">Seeker / Search</a>
+      <a href="#" onclick="logout()">Logout</a>
+    </nav>
+
+    <!-- Content area -->
+    <div class="content">
+      <div id="dashboard" class="section">
+        <h3>Dashboard</h3>
+        <p>Summary, stats, etc.</p>
+      </div>
+
+      <div id="userMgmt" class="section" style="display: none;">
+        <h3>User Management</h3>
+        <button class="btn btn-success mb-3">Add New User</button>
+        <table class="table table-bordered">
+          <thead><tr><th>Username</th><th>Name</th><th>Email</th><th>Roles</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr><td>alice</td><td>Alice Smith</td><td>alice@example.com</td><td>USER</td><td><button class="btn btn-sm btn-info">Edit</button> <button class="btn btn-sm btn-danger">Delete</button></td></tr>
+            <!-- more rows -->
+          </tbody>
+        </table>
+      </div>
+
+      <div id="scrollMgmt" class="section" style="display: none;">
+        <h3>Scroll Management</h3>
+        <button class="btn btn-success mb-3">Upload New Scroll</button>
+        <table class="table table-bordered">
+          <thead><tr><th>Scroll ID</th><th>Name</th><th>Uploader</th><th>Uploads</th><th>Downloads</th><th>Actions</th></tr></thead>
+          <tbody>
+            <tr><td>sc123</td><td>Scroll of Fire</td><td>bob</td><td>1</td><td>0</td><td><button class="btn btn-sm btn-info">Edit</button> <button class="btn btn-sm btn-danger">Delete</button> <button class="btn btn-sm btn-primary">Download</button></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="seeker" class="section" style="display: none;">
+        <h3>Seeker / Search</h3>
+        <form class="row g-3 mb-3">
+          <div class="col-md-3">
+            <input type="text" id="filterScrollId" placeholder="Scroll ID" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <input type="text" id="filterName" placeholder="Name" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <input type="text" id="filterUploader" placeholder="Uploader ID" class="form-control">
+          </div>
+          <div class="col-md-3">
+            <button type="button" class="btn btn-primary" onclick="doSearch()">Search</button>
+          </div>
+        </form>
+        <table class="table table-bordered">
+          <thead><tr><th>Scroll ID</th><th>Name</th><th>Uploader</th><th>Actions</th></tr></thead>
+          <tbody id="searchResults">
+            <!-- results go here -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showSection(section) {
+      document.querySelectorAll('.section').forEach(s => s.style.display = 'none');
+      document.getElementById(section).style.display = 'block';
+    }
+    function logout() {
+      document.getElementById('mainUI').style.display = 'none';
+      document.getElementById('loginPage').style.display = 'block';
+    }
+    document.getElementById('loginForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      // fake login success
+      document.getElementById('loginPage').style.display = 'none';
+      document.getElementById('mainUI').style.display = 'block';
+      showSection('dashboard');
+    });
+    function doSearch() {
+      // placeholder: show dummy rows
+      const tbody = document.getElementById('searchResults');
+      tbody.innerHTML = `
+        <tr>
+          <td>sc123</td>
+          <td>Scroll of Fire</td>
+          <td>bob</td>
+          <td><button class="btn btn-sm btn-primary">Download</button></td>
+        </tr>
+      `;
+    }
+  </script>
+</body>
+</html>

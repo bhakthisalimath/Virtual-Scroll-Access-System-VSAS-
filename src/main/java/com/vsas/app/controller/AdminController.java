@@ -7,7 +7,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class AdminController {
 
   @GetMapping("/admin/dashboard")
-  public String adminDashboard(){ return "admindashboard"; }
+  public String adminDashboard(Model model) {
+    model.addAttribute("role", "ADMIN");
+    return "admindashboard";
+  }
 
   @GetMapping("/admin/stats")
   public String adminStats(){ return "adminstats"; }

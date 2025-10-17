@@ -7,7 +7,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 public class UserController {
 
   @GetMapping("/user/dashboard")
-  public String userDashboard() { return "loggeddashboard"; }
+  public String userDashboard(Model model) {
+    model.addAttribute("role", "USER");
+    return "loggeddashboard";
+  }
 
   @GetMapping("/user/scrolls")
   public String userViewAll() { return "loggedviewallscrolls"; }

@@ -10,7 +10,10 @@ public class GuestController {
   public String index() { return "index"; }
 
   @GetMapping("/guest/dashboard")
-  public String guestDashboard() { return "guestdashboard"; }
+  public String guestDashboard(Model model) {
+    model.addAttribute("role", "GUEST"); 
+    return "guestdashboard";
+  }
 
   @GetMapping("/guest/scrolls")
   public String guestViewAll() { return "guestviewallscrolls"; }

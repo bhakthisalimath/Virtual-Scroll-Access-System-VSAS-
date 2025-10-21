@@ -17,12 +17,43 @@ public class WebServer {
                     
                     // Read the HTTP request
                     String request = in.readLine();
+                    System.out.println("Request: " + request); // Debug output
+                    
+                    // Read and discard the rest of the HTTP headers
+                    String line;
+                    while ((line = in.readLine()) != null && !line.isEmpty()) {
+                        // Skip headers
+                    }
+                    
+                    String body;
+                    String path = "/";
+                    
+                    // Parse the request to get the path
+                    if (request != null && request.startsWith("GET ")) {
+                        String[] parts = request.split(" ");
+                        if (parts.length > 1) {
+                            path = parts[1];
+                        }
+                    }
+                    
+                    System.out.println("Path: " + path); // Debug output
+                    
+                    // Simple routing based on request path
+                    if (path.equals("/guest")) {
+                        body = LoginPage.guestPage();
+                        System.out.println("Serving guest page"); // Debug output
+                    } else if (path.equals("/browse")) {
+                        body = GuestDashboard.browsePage();
+                        System.out.println("Serving browse page"); // Debug output
+                    } else {
+                        body = LoginPage.html(null);
+                        System.out.println("Serving login page"); // Debug output
+                    }
                     
                     // Send HTTP response
                     out.println("HTTP/1.1 200 OK");
                     out.println("Content-Type: text/html; charset=UTF-8");
                     out.println("Connection: close");
-                    String body = LoginPage.html(null);
                     out.print("Content-Length: " + body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + "\r\n");
                     out.print("\r\n");
                     out.print(body);

@@ -5,7 +5,7 @@ public class LoginPage {
         String err = (error != null && !error.isEmpty())
                 ? "<div class=\"error\">" + escape(error) + "</div>"
                 : "";
-        return """
+        return String.format("""
                 <!doctype html>
                 <html lang="en">
                 <head>
@@ -14,7 +14,7 @@ public class LoginPage {
                   <title>Login</title>
                   <style>
                     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; display: flex; justify-content: center; align-items: center;}
-                    .card { max-width: 600px; width: 100%; padding: 2rem; border: 1px solid #ddd; border-radius: 12px; margin-top: 15vh;}
+                    .card { max-width: 600px; width: 100%%; padding: 2rem; border: 1px solid #ddd; border-radius: 12px; margin-top: 15vh;}
                     .row { margin: .75rem 0; display: flex; flex-direction: column;}
                     label { font-weight: 600; margin-bottom: .25rem; }
                     input { padding: .6rem .7rem; border: 1px solid #ccc; border-radius: 8px; }
@@ -43,7 +43,7 @@ public class LoginPage {
                   </div>
                 </body>
                 </html>
-                """.formatted(err);
+                """, err);
     }
 
     private static String escape(String s) {

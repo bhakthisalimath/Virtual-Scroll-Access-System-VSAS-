@@ -19,6 +19,10 @@ public class LoginPage {
                     button { padding: .6rem .9rem; border: 0; border-radius: 8px; cursor: pointer; }
                     .primary { background: #2f6fed; color: white; }
                     .error { color: #b00020; margin-bottom: .5rem; }
+                    .guest-link { display:inline-block; color:#2f6fed; text-decoration:none; font-weight:500; }
+                    .guest-link:hover { text-decoration:underline; }
+                    .register-link { display:inline-block; margin-top:1rem; color:#2f6fed; text-decoration:none; font-weight:500; }
+                    .register-link:hover { text-decoration:underline; }
                   </style>
                 </head>
                 <body>
@@ -38,6 +42,12 @@ public class LoginPage {
                         <button class="primary" type="submit">Sign in</button>
                       </div>
                     </form>
+                    <div class="row">
+                      <a class="register-link" href="/register">Don't have an account? Sign up</a>
+                    </div>
+                    <div class="row">
+                      <a class="guest-link" href="/guest">Continue as guest</a>
+                    </div>
                   </div>
                 </body>
                 </html>

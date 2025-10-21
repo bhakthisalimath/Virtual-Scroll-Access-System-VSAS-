@@ -11,8 +11,9 @@ public class Login_Page {
                   <meta name="viewport" content="width=device-width, initial-scale=1">
                   <title>Login</title>
                   <style>
-                    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; display: flex; justify-content: center; align-items: center;}
-                    .card { max-width: 400px; width: 100%%; padding: 2rem; border: 1px solid #ddd; border-radius: 12px; margin-top: 15vh;}
+                    *, *::before, *::after { box-sizing: border-box; }
+                    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh;}
+                    .card { max-width: 400px; width: 100%%; padding: 2rem; border: 1px solid #ddd; border-radius: 12px; }
                     .row { margin: .75rem 0; display: flex; flex-direction: column;}
                     label { font-weight: 600; margin-bottom: .25rem; }
                     input { padding: .6rem .7rem; border: 1px solid #ccc; border-radius: 8px; }
@@ -23,9 +24,16 @@ public class Login_Page {
                     .guest-link:hover { text-decoration:underline; }
                     .register-link { display:inline-block; margin-top:1rem; color:#2f6fed; text-decoration:none; font-weight:500; }
                     .register-link:hover { text-decoration:underline; }
+                    .banner { position: absolute; top: 0; left: 0; right: 0; padding: 1rem 2rem; box-sizing: border-box; }
+                    .banner h1 {margin: 0; font-family: 'Segoe UI', Arial, sans-serif; font-size: 1.25rem; color: #667eea; }
                   </style>
                 </head>
                 <body>
+                  <header>
+                    <div class="banner">
+                      <h1>Virtual Scroll Access System</h1>
+                    </div>
+                  </header>
                   <div class="card">
                     <h2>Login</h2>
                     %s

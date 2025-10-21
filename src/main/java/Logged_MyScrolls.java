@@ -1,12 +1,12 @@
-public class BrowseScrolls {
-    public static String browsePage() {
+public class Logged_MyScrolls {
+    public static String myScrollsPage() {
         return """
                 <!doctype html>
                 <html lang="en">
                 <head>
                   <meta charset="utf-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <title>Browse Scrolls</title>
+                  <title>My Scrolls</title>
                   <style>
                     body { 
                       font-family: 'Segoe UI', Arial, sans-serif; 

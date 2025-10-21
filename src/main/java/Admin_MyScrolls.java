@@ -1,4 +1,4 @@
-public class MyScrolls {
+public class Admin_MyScrolls {
     public static String myScrollsPage() {
         return """
                 <!doctype html>
@@ -6,7 +6,7 @@ public class MyScrolls {
                 <head>
                   <meta charset="utf-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <title>My Scrolls</title>
+                  <title>Admin - My Scrolls</title>
                   <style>
                     body { 
                       font-family: 'Segoe UI', Arial, sans-serif; 
@@ -57,7 +57,7 @@ public class MyScrolls {
                 </head>
                 <body>
                   <div class="container">
-                    <a href="/dashboard" class="back-btn">← Back to Dashboard</a>
+                    <a href="/admin-dashboard" class="back-btn">← Back to Dashboard</a>
                   </div>
                 </body>
                 </html>

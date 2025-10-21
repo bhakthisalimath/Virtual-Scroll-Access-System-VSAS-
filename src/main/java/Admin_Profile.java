@@ -1,4 +1,4 @@
-public class Profile {
+public class Admin_Profile {
     public static String profilePage() {
         return """
                 <!doctype html>
@@ -6,7 +6,7 @@ public class Profile {
                 <head>
                   <meta charset="utf-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <title>Profile</title>
+                  <title>Admin - Profile</title>
                   <style>
                     body { 
                       font-family: 'Segoe UI', Arial, sans-serif; 
@@ -53,11 +53,22 @@ public class Profile {
                       from { opacity: 0; transform: translateY(20px); }
                       to { opacity: 1; transform: translateY(0); }
                     }
+                    h1 {
+                      color: #667eea;
+                      text-align: center;
+                      margin-bottom: 2rem;
+                      animation: fadeInUp 0.8s ease-out;
+                    }
+                    .content {
+                      text-align: center;
+                      color: #666;
+                      animation: fadeInUp 0.8s ease-out 0.4s both;
+                    }
                   </style>
                 </head>
                 <body>
                   <div class="container">
-                    <a href="/dashboard" class="back-btn">← Back to Dashboard</a>
+                    <a href="/admin-dashboard" class="back-btn">← Back to Dashboard</a>
                   </div>
                 </body>
                 </html>

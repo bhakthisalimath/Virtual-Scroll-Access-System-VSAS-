@@ -1,4 +1,4 @@
-public class LoginPage {
+public class Login_Page {
     public static String html(String error) {
         String err = (error != null && !error.isEmpty())
                 ? "<div class=\"error\">" + escape(error) + "</div>"
@@ -29,7 +29,7 @@ public class LoginPage {
                   <div class="card">
                     <h2>Login</h2>
                     %s
-                    <form method="POST" action="/">
+                    <form method="GET" action="/login">
                       <div class="row">
                         <label for="username">Username</label>
                         <input id="username" name="username" type="text" required>
@@ -74,13 +74,13 @@ public class LoginPage {
                       animation: gradientShift 8s ease infinite;
                     }
                     @keyframes gradientShift {
-                      0%% { background: linear-gradient(135deg, #667eea, #764ba2); }
-                      50%% { background: linear-gradient(135deg, #764ba2, #667eea); }
-                      100%% { background: linear-gradient(135deg, #667eea, #764ba2); }
+                      0% { background: linear-gradient(135deg, #667eea, #764ba2); }
+                      50% { background: linear-gradient(135deg, #764ba2, #667eea); }
+                      100% { background: linear-gradient(135deg, #667eea, #764ba2); }
                     }
                     .card { 
                       max-width: 500px; 
-                      width: 100%%; 
+                      width: 100%; 
                       padding: 2rem; 
                       border: none; 
                       border-radius: 20px; 
@@ -122,7 +122,7 @@ public class LoginPage {
                       width: 40px; 
                       height: 40px; 
                       background: linear-gradient(135deg, #667eea, #764ba2); 
-                      border-radius: 50%%; 
+                      border-radius: 50%; 
                       display: flex; 
                       align-items: center; 
                       justify-content: center; 
@@ -132,8 +132,8 @@ public class LoginPage {
                       animation: iconPulse 2s ease-in-out infinite;
                     }
                     @keyframes iconPulse {
-                      0%%, 100%% { transform: scale(1); }
-                      50%% { transform: scale(1.05); }
+                      0%, 100% { transform: scale(1); }
+                      50% { transform: scale(1.05); }
                     }
                     .feature-text { flex: 1; }
                     .feature-text h3 { margin: 0 0 0.25rem 0; color: #333; }
@@ -156,8 +156,8 @@ public class LoginPage {
                       color: white; 
                     }
                     .btn-secondary { 
-                      background: linear-gradient(135deg, #667eea, #764ba2) !important; 
-                      color: white !important; 
+                      background: linear-gradient(135deg, #667eea, #764ba2); 
+                      color: white; 
                     }
                     .btn:hover { 
                       transform: translateY(-2px);

@@ -1,4 +1,4 @@
-public class GuestDashboard {
+public class Guest_Dashboard {
     public static String browsePage() {
         return """
                 <!doctype html>
@@ -28,17 +28,7 @@ public class GuestDashboard {
                       from { opacity: 0; transform: translateY(30px); }
                       to { opacity: 1; transform: translateY(0); }
                     }
-                    h1 {
-                      color: #667eea;
-                      text-align: center;
-                      margin-bottom: 2rem;
-                      animation: fadeInUp 0.8s ease-out;
-                    }
-                    @keyframes fadeInUp {
-                      from { opacity: 0; transform: translateY(20px); }
-                      to { opacity: 1; transform: translateY(0); }
-                    }
-                    .login-btn {
+                    .back-btn {
                       background: linear-gradient(135deg, #667eea, #764ba2);
                       color: white;
                       padding: 14px 32px;
@@ -54,25 +44,20 @@ public class GuestDashboard {
                       box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
                       animation: fadeInUp 0.8s ease-out 0.2s both;
                     }
-                    .login-btn:hover {
+                    .back-btn:hover {
                       transform: translateY(-3px);
                       box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
                       background: linear-gradient(135deg, #5a6fd8, #6a4190);
                     }
-                    .content {
-                      text-align: center;
-                      color: #666;
-                      animation: fadeInUp 0.8s ease-out 0.4s both;
+                    @keyframes fadeInUp {
+                      from { opacity: 0; transform: translateY(20px); }
+                      to { opacity: 1; transform: translateY(0); }
                     }
                   </style>
                 </head>
                 <body>
                   <div class="container">
-                    <a href="/" class="login-btn">Back to Login Page</a>
-                    <h1>Browse Scrolls</h1>
-                    <div class="content">
-                      <p>This is a blank page for browsing scrolls. Content will be added here.</p>
-                    </div>
+                    <a href="/" class="back-btn">← Back to Login Page</a>
                   </div>
                 </body>
                 </html>

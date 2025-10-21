@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 public class WebServer {
     public static void main(String[] args) {
         try {
+            Database.init();
             ServerSocket serverSocket = new ServerSocket(8081);
             System.out.println("Server running on http://localhost:8081");
             

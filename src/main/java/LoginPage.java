@@ -39,7 +39,7 @@ public class LoginPage {
                         <input id="password" name="password" type="password" required>
                       </div>
                       <div class="row">
-                        <button class="primary" type="submit">Sign in</button>
+                        <button class="primary" type="submit">Log In</button>
                       </div>
                     </form>
                     <div class="row">

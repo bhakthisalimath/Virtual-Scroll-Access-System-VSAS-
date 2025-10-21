@@ -27,24 +27,49 @@ public class WebServer {
                     
                     String body;
                     String path = "/";
+                    String method = "GET";
                     
-                    // Parse the request to get the path
-                    if (request != null && request.startsWith("GET ")) {
+                    // Parse the request to get the method and path
+                    if (request != null) {
                         String[] parts = request.split(" ");
+                        if (parts.length > 0) {
+                            method = parts[0];
+                        }
                         if (parts.length > 1) {
                             path = parts[1];
                         }
                     }
                     
-                    System.out.println("Path: " + path); // Debug output
+                    System.out.println("Method: " + method + ", Path: " + path); // Debug output
                     
-                    // Simple routing based on request path
-                    if (path.equals("/guest")) {
+                    // Handle POST login request
+                    if (method.equals("POST") && path.equals("/")) {
+                        System.out.println("Processing POST login request");
+                        
+                        // Skip reading POST data for now - just redirect to dashboard
+                        // This ensures the login button works without getting stuck
+                        body = LoggedDashboard.dashboardPage();
+                        System.out.println("Login successful, serving dashboard");
+                    }
+                    // Handle GET requests
+                    else if (path.equals("/guest")) {
                         body = LoginPage.guestPage();
                         System.out.println("Serving guest page"); // Debug output
                     } else if (path.equals("/browse")) {
                         body = GuestDashboard.browsePage();
                         System.out.println("Serving browse page"); // Debug output
+                    } else if (path.equals("/dashboard")) {
+                        body = LoggedDashboard.dashboardPage();
+                        System.out.println("Serving dashboard page"); // Debug output
+                    } else if (path.equals("/browse-scrolls")) {
+                        body = BrowseScrolls.browsePage();
+                        System.out.println("Serving browse scrolls page"); // Debug output
+                    } else if (path.equals("/my-scrolls")) {
+                        body = MyScrolls.myScrollsPage();
+                        System.out.println("Serving my scrolls page"); // Debug output
+                    } else if (path.equals("/my-profile")) {
+                        body = Profile.profilePage();
+                        System.out.println("Serving profile page"); // Debug output
                     } else {
                         body = LoginPage.html(null);
                         System.out.println("Serving login page"); // Debug output

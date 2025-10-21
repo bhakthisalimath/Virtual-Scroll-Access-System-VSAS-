@@ -2,6 +2,8 @@ import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
 
+import src.main.java.LoginPage;
+
 public class WebServer {
     public static void main(String[] args) {
         try {
@@ -22,14 +24,7 @@ public class WebServer {
                 out.println("Content-Type: text/html; charset=UTF-8");
                 out.println("Connection: close");
                 out.println();
-                out.println("<!DOCTYPE html>");
-                out.println("<html>");
-                out.println("<head><title>Simple Website</title></head>");
-                out.println("<body>");
-                out.println("<h1>Welcome to my website!</h1>");
-                out.println("<p>This is a simple Java web server.</p>");
-                out.println("</body>");
-                out.println("</html>");
+                out.println(LoginPage.html(null));
                 
                 out.flush();
                 clientSocket.close();

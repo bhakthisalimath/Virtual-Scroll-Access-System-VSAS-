@@ -68,15 +68,18 @@ public class Database {
     }
 
     // Minimal login: return true if username/passwordHash matches
-    public static boolean checkLogin(String username, String passwordHash) throws SQLException {
+    public static boolean checkLogin(String username, String rawPassword) throws SQLException {
         try (Connection c = get();
-             PreparedStatement ps = c.prepareStatement(
-                 "SELECT 1 FROM users WHERE username=? AND password_hash=? LIMIT 1")) {
+            PreparedStatement ps = c.prepareStatement(
+                "SELECT password_hash FROM users WHERE username=? LIMIT 1")) {
             ps.setString(1, username);
-            ps.setString(2, passwordHash);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
+                if (rs.next()) {
+                    String storedHash = rs.getString("password_hash");
+                    return Password.check(rawPassword, storedHash);  // BCrypt verification
+                }
             }
         }
+        return false;
     }
 }

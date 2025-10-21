@@ -1,6 +1,7 @@
 plugins {
     id 'java'
     id 'application'
+    id 'jacoco'
 }
 
 repositories {
@@ -28,3 +29,29 @@ java {
         languageVersion = JavaLanguageVersion.of(21)
     }
 }
+
+// JaCoCo configuration
+jacoco {
+    toolVersion = "0.8.8"
+}
+
+jacocoTestReport {
+    dependsOn test
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
+}
+
+jacocoTestCoverageVerification {
+    violationRules {
+        rule {
+            limit {
+                minimum = 0.75 // 75% coverage requirement
+            }
+        }
+    }
+}
+
+test.finalizedBy jacocoTestReport

@@ -71,30 +71,29 @@ public class Web_Server {
                         try {
                             // Check credentials and redirect accordingly
                             // hardcoded admin and user
-                            if (username.equals("admin") && password.equals("admin.12345")) {
-                                body = Admin_Dashboard.adminPage();
-                                System.out.println("Admin login successful, serving admin dashboard");
-                            } else if (username.equals("user") && password.equals("user.12345")) {
-                                body = Logged_Dashboard.dashboardPage();
-                                System.out.println("User login successful, serving user dashboard");
-                            } 
+                            // if (username.equals("admin") && password.equals("admin.12345")) {
+                            //     body = Admin_Dashboard.adminPage();
+                            //     System.out.println("Admin login successful, serving admin dashboard");
+                            // } else if (username.equals("user") && password.equals("user.12345")) {
+                            //     body = Logged_Dashboard.dashboardPage();
+                            //     System.out.println("User login successful, serving user dashboard");
+                            // } 
 
-                            else {
-                                boolean ok = Database.checkLogin(username, password);
+                            boolean ok = Database.checkLogin(username, password);
 
-                                if (ok) {
-                                    if (username.equals("admin")) {
-                                        body = Admin_Dashboard.adminPage();
-                                        System.out.println("Admin login successful (via DB)");
-                                    } else {
-                                        body = Logged_Dashboard.dashboardPage();
-                                        System.out.println("User login successful (via DB)");
-                                    }
+                            if (ok) {
+                                if (username.equals("admin")) {
+                                    body = Admin_Dashboard.adminPage();
+                                    System.out.println("Admin login successful (via DB)");
                                 } else {
-                                    body = Login_Page.html("Invalid username or password");
-                                    System.out.println("Login failed, showing error");
+                                    body = Logged_Dashboard.dashboardPage();
+                                    System.out.println("User login successful (via DB)");
                                 }
+                            } else {
+                                body = Login_Page.html("Invalid username or password");
+                                System.out.println("Login failed, showing error");
                             }
+                            
                         } catch (SQLException e) {
                             e.printStackTrace();
                             body = Login_Page.html("Database error while logging in");

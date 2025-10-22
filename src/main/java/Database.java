@@ -18,8 +18,7 @@ public class Database {
                   phone VARCHAR(50) NOT NULL,
                   name VARCHAR(50) NOT NULL,
                   password_hash VARCHAR(50) NOT NULL,
-                  user_type TEXT NOT NULL DEFAULT 'user', -- 'user'|'admin'
-                  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                  user_type INTEGER NOT NULL DEFAULT 1
                 )
             """);
 
@@ -30,7 +29,6 @@ public class Database {
                   uploader_id INTEGER NOT NULL,
                   name TEXT NOT NULL,
                   unique_id TEXT UNIQUE NOT NULL,
-                  uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                   FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE CASCADE
                 )
             """);
@@ -46,6 +44,38 @@ public class Database {
                   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
                 )
             """);
+
+            try (PreparedStatement checkAdmin = c.prepareStatement("SELECT id FROM users WHERE username='admin'");
+                 ResultSet rsAdmin = checkAdmin.executeQuery()) {
+                if (!rsAdmin.next()) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO users(username, email, phone, name, password_hash, user_type) VALUES (?, ?, ?, ?, ?, ?)")) {
+                        ps.setString(1, "admin");
+                        ps.setString(2, "admin@gmail.com");
+                        ps.setString(3, "123456789");
+                        ps.setString(4, "admin");
+                        ps.setString(5, Password.hash("admin.12345"));
+                        ps.setInt(6, 0); // 0 = admin
+                        ps.executeUpdate();
+                    }
+                }
+            }
+
+            try (PreparedStatement checkUser = c.prepareStatement("SELECT id FROM users WHERE username='user'");
+                 ResultSet rsUser = checkUser.executeQuery()) {
+                if (!rsUser.next()) {
+                    try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO users(username, email, phone, name, password_hash, user_type) VALUES (?, ?, ?, ?, ?, ?)")) {
+                        ps.setString(1, "user");
+                        ps.setString(2, "user@gmail.com");
+                        ps.setString(3, "987654321");
+                        ps.setString(4, "user");
+                        ps.setString(5, Password.hash("user.12345"));
+                        ps.setInt(6, 1);
+                        ps.executeUpdate();
+                    }
+                }
+            }
         } catch (SQLException e) {
             e.printStackTrace();
             throw new RuntimeException("DB init failed", e);

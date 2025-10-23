@@ -1,4 +1,9 @@
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 
 public class Database {
     private static final String URL = "jdbc:sqlite:vsas.db";
@@ -14,10 +19,10 @@ public class Database {
                 CREATE TABLE IF NOT EXISTS users (
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
                   username VARCHAR(50) UNIQUE NOT NULL,
-                  email VARCHAR(50) NOT NULL,
-                  phone VARCHAR(50) NOT NULL,
-                  name VARCHAR(50) NOT NULL,
-                  password_hash VARCHAR(50) NOT NULL,
+                  email VARCHAR(255) UNIQUE NOT NULL,
+                  phone VARCHAR(32) NOT NULL,
+                  name VARCHAR(255) NOT NULL,
+                  password_hash VARCHAR(255) NOT NULL,
                   user_type INTEGER NOT NULL DEFAULT 1
                 )
             """);
@@ -25,11 +30,11 @@ public class Database {
             // scrolls table
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS scrolls (
-                  id INTEGER PRIMARY KEY AUTOINCREMENT,
-                  uploader_id INTEGER NOT NULL,
-                  name TEXT NOT NULL,
-                  unique_id TEXT UNIQUE NOT NULL,
-                  FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE CASCADE
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                uploader_id INTEGER,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE SET NULL
                 )
             """);
 
@@ -112,4 +117,38 @@ public class Database {
         }
         return false;
     }
+
+    // Utility method to fetch titles only
+    public static java.util.List<String> getAllScrollTitles() throws SQLException {
+        java.util.ArrayList<String> list = new java.util.ArrayList<>();
+        boolean hasTitle = hasColumn("scrolls", "title");
+
+        String sql = hasTitle
+                ? "SELECT title AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC"
+                : "SELECT name  AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC";
+
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql);
+            ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(rs.getString("t"));
+            }
+        }
+        return list;
+    }
+
+    private static boolean hasColumn(String table, String column) throws SQLException {
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement("PRAGMA table_info(" + table + ")");
+            ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+
 }

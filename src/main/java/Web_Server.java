@@ -1,7 +1,10 @@
-import java.io.*;
-import java.net.*;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.PrintWriter;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.sql.SQLException;
-import java.nio.charset.StandardCharsets;
 
 public class Web_Server {
     public static void main(String[] args) {
@@ -18,12 +21,10 @@ public class Web_Server {
                     
                     // Read the HTTP request
                     String request = in.readLine();
-                    System.out.println("Request: " + request); // Debug output
                     
                     // Read and discard the rest of the HTTP headers
                     String line;
                     while ((line = in.readLine()) != null && !line.isEmpty()) {
-                        // Skip headers
                     }
                     
                     String body;
@@ -41,11 +42,8 @@ public class Web_Server {
                         }
                     }
                     
-                    System.out.println("Method: " + method + ", Path: " + path); // Debug output
-                    
                     // Handle GET login request with URL parameters
                     if (method.equals("GET") && path.startsWith("/login")) {
-                        System.out.println("Processing GET login request");
                         
                         // Parse URL parameters
                         String username = "";
@@ -66,32 +64,17 @@ public class Web_Server {
                             }
                         }
                         
-                        System.out.println("Username: " + username + ", Password: " + password);
-                        
                         try {
-                            // Check credentials and redirect accordingly
-                            // hardcoded admin and user
-                            // if (username.equals("admin") && password.equals("admin.12345")) {
-                            //     body = Admin_Dashboard.adminPage();
-                            //     System.out.println("Admin login successful, serving admin dashboard");
-                            // } else if (username.equals("user") && password.equals("user.12345")) {
-                            //     body = Logged_Dashboard.dashboardPage();
-                            //     System.out.println("User login successful, serving user dashboard");
-                            // } 
-
                             boolean ok = Database.checkLogin(username, password);
 
                             if (ok) {
                                 if (username.equals("admin")) {
                                     body = Admin_Dashboard.adminPage();
-                                    System.out.println("Admin login successful (via DB)");
                                 } else {
                                     body = Logged_Dashboard.dashboardPage();
-                                    System.out.println("User login successful (via DB)");
                                 }
                             } else {
                                 body = Login_Page.html("Invalid username or password");
-                                System.out.println("Login failed, showing error");
                             }
                             
                         } catch (SQLException e) {
@@ -101,47 +84,100 @@ public class Web_Server {
                     }
                     // Handle GET requests
                     else if (path.equals("/guest")) {
-                        body = Login_Page.guestPage();
-                        System.out.println("Serving guest page"); // Debug output
-                    } else if (path.equals("/browse")) {
-                        body = Guest_Dashboard.browsePage();
-                        System.out.println("Serving browse page"); // Debug output
+                        body = Guest_Dashboard.guestPage();
+                    } else if (path.equals("/guest-scrolls")) {
+                        java.util.List<String> titles;
+                        try {
+                            titles = Database.getAllScrollTitles();
+                        } catch (SQLException e) {
+                            e.printStackTrace();
+                            titles = java.util.Collections.emptyList();
+                        }
+                        body = Guest_ViewAllScrolls.page(titles);
                     } else if (path.equals("/dashboard")) {
                         body = Logged_Dashboard.dashboardPage();
-                        System.out.println("Serving dashboard page"); // Debug output
                     } else if (path.equals("/admin-dashboard")) {
                         body = Admin_Dashboard.adminPage();
-                        System.out.println("Serving admin dashboard page"); // Debug output
                     } else if (path.equals("/admin-browse-scrolls")) {
                         body = Admin_BrowseScrolls.browsePage();
-                        System.out.println("Serving admin browse scrolls page"); // Debug output
                     } else if (path.equals("/browse-scrolls")) {
                         body = Logged_BrowseScrolls.browsePage();
-                        System.out.println("Serving browse scrolls page"); // Debug output
                     } else if (path.equals("/admin-my-scrolls")) {
                         body = Admin_MyScrolls.myScrollsPage();
-                        System.out.println("Serving admin my scrolls page"); // Debug output
                     } else if (path.equals("/my-scrolls")) {
                         body = Logged_MyScrolls.myScrollsPage();
-                        System.out.println("Serving my scrolls page"); // Debug output
                     } else if (path.equals("/admin-profile")) {
                         body = Admin_Profile.profilePage();
-                        System.out.println("Serving admin profile page"); // Debug output
                     } else if (path.equals("/my-profile")) {
                         body = Logged_Profile.profilePage();
-                        System.out.println("Serving profile page"); // Debug output
                     } else if (path.equals("/admin-user-list")) {
                         body = Admin_UserList.userListPage();
-                        System.out.println("Serving admin user list page"); // Debug output
                     } else if (path.equals("/admin-scroll-statistics")) {
                         body = Admin_ScrollStatistics.scrollStatisticsPage();
-                        System.out.println("Serving admin scroll statistics page"); // Debug output
+                    
+                    } else if (method.equals("GET") && path.startsWith("/register")) {
+                        // Serve form or handle signup submission via query params
+                        String query = null;
+                        if (path.contains("?")) {
+                            query = path.substring(path.indexOf("?") + 1);
+                        }
+                        if (query == null || query.isEmpty()) {
+                            // initial GET -> show form
+                            body = Signup_Page.signupPage();
+                        } else {
+                            // submission via GET params
+                            String username = "";
+                            String email = "";
+                            String phone = "";
+                            String fullName = "";
+                            String password = "";
+                            String confirm = "";
+                            String[] pairs = query.split("&");
+                            for (String pair : pairs) {
+                                String[] kv = pair.split("=", 2);
+                                if (kv.length == 2) {
+                                    String key = kv[0];
+                                    String val = java.net.URLDecoder.decode(kv[1], "UTF-8");
+                                    switch (key) {
+                                        case "username": username = val; break;
+                                        case "email": email = val; break;
+                                        case "phone": phone = val; break;
+                                        case "fullName": fullName = val; break;
+                                        case "password": password = val; break;
+                                        case "confirm": confirm = val; break;
+                                    }
+                                }
+                            }
+                            // Basic validation
+                            if (username.isEmpty() || email.isEmpty() || phone.isEmpty() || fullName.isEmpty() || password.isEmpty() || confirm.isEmpty()) {
+                                body = Signup_Page.signupPage("Please fill in all fields.");
+                            } else if (!password.equals(confirm)) {
+                                body = Signup_Page.signupPage("Passwords do not match.");
+                            } else if (password.length() < 8) {
+                                body = Signup_Page.signupPage("Password must be at least 8 characters.");
+                            } else {
+                                try {
+                                    String hash = Password.hash(password);
+                                    Database.registerUser(username, email, phone, fullName, hash);
+
+                                    body = Signup_Page.signupSuccessOverlay();
+
+                                    System.out.println("User registered successfully -> showing overlay and redirecting");
+                                } catch (SQLException e) {
+                                    String msg = e.getMessage();
+                                    if (msg != null && msg.toLowerCase().contains("unique")) {
+                                        body = Signup_Page.signupPage("That username or email already exists.");
+                                    } else {
+                                        e.printStackTrace();
+                                        body = Signup_Page.signupPage("Database error while creating account.");
+                                    }
+                                }
+                            }
+                        }
                     } else if (path.equals("/register")) {
                         body = Signup_Page.signupPage();
-                        System.out.println("Serving signup page"); // Debug output
                     } else {
                         body = Login_Page.html(null);
-                        System.out.println("Serving login page"); // Debug output
                     }
                     
                     // Send HTTP response
@@ -159,8 +195,8 @@ public class Web_Server {
                 }
             }
         } catch (IOException e) {
-        System.err.println("Server error: " + e.getMessage());
-        e.printStackTrace();
+            System.err.println("Server error: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 }

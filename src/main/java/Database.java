@@ -1,4 +1,9 @@
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 
 public class Database {
     private static final String URL = "jdbc:sqlite:vsas.db";
@@ -14,10 +19,10 @@ public class Database {
                 CREATE TABLE IF NOT EXISTS users (
                   id INTEGER PRIMARY KEY AUTOINCREMENT,
                   username VARCHAR(50) UNIQUE NOT NULL,
-                  email VARCHAR(50) NOT NULL,
-                  phone VARCHAR(50) NOT NULL,
-                  name VARCHAR(50) NOT NULL,
-                  password_hash VARCHAR(50) NOT NULL,
+                  email VARCHAR(255) UNIQUE NOT NULL,
+                  phone VARCHAR(32) NOT NULL,
+                  name VARCHAR(255) NOT NULL,
+                  password_hash VARCHAR(255) NOT NULL,
                   user_type INTEGER NOT NULL DEFAULT 1
                 )
             """);

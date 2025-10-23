@@ -44,11 +44,7 @@ public class Guest_Dashboard {
                       box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
                       animation: fadeInUp 0.8s ease-out 0.2s both;
                     }
-                    .back-btn:hover {
-                      transform: translateY(-3px);
-                      box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
-                      background: linear-gradient(135deg, #5a6fd8, #6a4190);
-                    }
+
                     @keyframes fadeInUp {
                       from { opacity: 0; transform: translateY(20px); }
                       to { opacity: 1; transform: translateY(0); }

@@ -122,10 +122,6 @@ public class Login_Page {
                       transition: all 0.3s ease;
                       animation: fadeInUp 0.8s ease-out;
                     }
-                    .feature:hover {
-                      transform: translateY(-2px);
-                      box-shadow: 0 8px 25px rgba(0,0,0,0.1);
-                    }
                     .feature-icon { 
                       width: 40px; 
                       height: 40px; 

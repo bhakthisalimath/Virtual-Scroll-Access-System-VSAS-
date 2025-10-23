@@ -14,6 +14,7 @@ public class Login_Page {
                     *, *::before, *::after { box-sizing: border-box; }
                     body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh;}
                     .card { max-width: 400px; width: 100%%; padding: 2rem; border: 1px solid #ddd; border-radius: 12px; }
+                    .card h2 { font-family: 'Segoe UI', Arial, sans-serif; font-size: 2rem; margin-bottom: 1.5rem; }
                     .row { margin: .75rem 0; display: flex; flex-direction: column;}
                     label { font-weight: 600; margin-bottom: .25rem; }
                     input { padding: .6rem .7rem; border: 1px solid #ccc; border-radius: 8px; }

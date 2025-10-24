@@ -49,6 +49,7 @@ public class Guest_Dashboard {
                       margin: 0; 
                       animation: fadeInUp 0.8s ease-out 0.2s both;
                     }
+
                     .features { margin: 2rem 0; }
                     .feature { 
                       display: flex; 
@@ -101,6 +102,7 @@ public class Guest_Dashboard {
                       transform: translateY(-2px);
                       box-shadow: 0 8px 25px rgba(0,0,0,0.2);
                     }
+      
                     @keyframes fadeInUp {
                       from { opacity: 0; transform: translateY(20px); }
                       to { opacity: 1; transform: translateY(0); }

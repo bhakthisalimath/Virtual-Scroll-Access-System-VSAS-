@@ -96,8 +96,7 @@ public class Web_Server {
                         }
                         body = Guest_ViewAllScrolls.page(titles);
                     } else if (path.equals("/browse")) {
-                        // Browse page (from main)
-                        body = Guest_Dashboard.browsePage();
+                        body = Guest_Dashboard.guestPage();
                     } else if (path.equals("/dashboard")) {
                         body = Logged_Dashboard.dashboardPage();
                     } else if (path.equals("/admin-dashboard")) {

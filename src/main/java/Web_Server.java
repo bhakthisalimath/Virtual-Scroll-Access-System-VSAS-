@@ -84,8 +84,19 @@ public class Web_Server {
                     }
                     // Handle GET requests
                     else if (path.equals("/guest")) {
-                        body = Login_Page.guestPage();
+                      body = Guest_Dashboard.guestPage();
+                    } else if (path.equals("/guest-scrolls")) {
+                        // View-all scrolls page (from feat/GuestViewAllScrolls)
+                        java.util.List<String> titles;
+                        try {
+                            titles = Database.getAllScrollTitles();
+                        } catch (SQLException e) {
+                            e.printStackTrace();
+                            titles = java.util.Collections.emptyList();
+                        }
+                        body = Guest_ViewAllScrolls.page(titles);
                     } else if (path.equals("/browse")) {
+                        // Browse page (from main)
                         body = Guest_Dashboard.browsePage();
                     } else if (path.equals("/dashboard")) {
                         body = Logged_Dashboard.dashboardPage();

@@ -30,11 +30,11 @@ public class Database {
             // scrolls table
             st.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS scrolls (
-                  id INTEGER PRIMARY KEY AUTOINCREMENT,
-                  uploader_id INTEGER NOT NULL,
-                  name TEXT NOT NULL,
-                  unique_id TEXT UNIQUE NOT NULL,
-                  FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE CASCADE
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                uploader_id INTEGER,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (uploader_id) REFERENCES users(id) ON DELETE SET NULL
                 )
             """);
 
@@ -117,4 +117,38 @@ public class Database {
         }
         return false;
     }
+
+    // Utility method to fetch titles only
+    public static java.util.List<String> getAllScrollTitles() throws SQLException {
+        java.util.ArrayList<String> list = new java.util.ArrayList<>();
+        boolean hasTitle = hasColumn("scrolls", "title");
+
+        String sql = hasTitle
+                ? "SELECT title AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC"
+                : "SELECT name  AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC";
+
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql);
+            ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(rs.getString("t"));
+            }
+        }
+        return list;
+    }
+
+    private static boolean hasColumn(String table, String column) throws SQLException {
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement("PRAGMA table_info(" + table + ")");
+            ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                if (column.equalsIgnoreCase(rs.getString("name"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+
 }

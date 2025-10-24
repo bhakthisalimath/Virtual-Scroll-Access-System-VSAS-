@@ -63,6 +63,7 @@ public class Login_Page {
                 """.formatted(err);
     }
 
+
     public static String guestPage() {
         return """
                 <!doctype html>

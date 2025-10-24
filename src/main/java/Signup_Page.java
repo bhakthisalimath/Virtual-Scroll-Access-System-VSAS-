@@ -20,7 +20,7 @@ public class Signup_Page {
                   <title>Sign Up</title>
                   <style>
                     *, *::before, *::after { box-sizing: border-box; }
-                    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background: #ffffff; }
+                    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background: linear-gradient(135deg, #667eea, #764ba2); }
                     .banner { position: absolute; top: 0; left: 0; right: 0; padding: 1rem 2rem; box-sizing: border-box; }
                     .banner h1 {margin: 0; font-family: 'Segoe UI', Arial, sans-serif; font-size: 1.25rem; color: #667eea; }
                     .page { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 2rem 1rem; }

@@ -129,7 +129,7 @@ public class Admin_Dashboard {
                 </head>
                 <body>
                   <div class="container">
-                    <a href="/" class="logout-btn">Logout</a>
+                    <a href="/logout" class="logout-btn">Logout</a>
                     <h1>Admin Dashboard</h1>
                     <div class="content">
                       <p>Welcome, Admin! Choose an option below to manage the system.</p>

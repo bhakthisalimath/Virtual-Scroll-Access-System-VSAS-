@@ -4,9 +4,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 
 public class Database {
     private static final String URL = "jdbc:sqlite:vsas.db";
+
+    public record UserProfile(int id, String username, String email, String phone, String name) {}
 
     public static Connection get() throws SQLException {
         return DriverManager.getConnection(URL);
@@ -118,6 +121,26 @@ public class Database {
         return false;
     }
 
+    public static UserProfile getUserProfile(String username) throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT id, username, email, phone, name FROM users WHERE username = ? LIMIT 1")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new UserProfile(
+                        rs.getInt("id"),
+                        rs.getString("username"),
+                        rs.getString("email"),
+                        rs.getString("phone"),
+                        rs.getString("name")
+                    );
+                }
+            }
+        }
+        return null;
+    }
+
     // Utility method to fetch titles only
     public static java.util.List<String> getAllScrollTitles() throws SQLException {
         java.util.ArrayList<String> list = new java.util.ArrayList<>();
@@ -149,6 +172,78 @@ public class Database {
         }
         return false;
     }
+    public static Integer findUserIdByUsername(String username) throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement("SELECT id FROM users WHERE username = ? LIMIT 1")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("id");
+                }
+            }
+        }
+        return null;
+    }
 
+    public static boolean scrollTitleExists(String title) throws SQLException {
+        boolean exists = false;
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT 1 FROM scrolls WHERE LOWER(title) = LOWER(?) LIMIT 1")) {
+            ps.setString(1, title);
+            try (ResultSet rs = ps.executeQuery()) {
+                exists = rs.next();
+            }
+        }
+        return exists;
+    }
 
+    public static int insertScroll(String title, Integer uploaderId) throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement(
+                 "INSERT INTO scrolls(title, uploader_id) VALUES (?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, title);
+            if (uploaderId == null) {
+                ps.setNull(2, Types.INTEGER);
+            } else {
+                ps.setInt(2, uploaderId);
+            }
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    return keys.getInt(1);
+                }
+            }
+        }
+        throw new SQLException("Failed to obtain generated scroll id");
+    }
+
+    public static void deleteScroll(int id) throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM scrolls WHERE id = ?")) {
+            ps.setInt(1, id);
+            ps.executeUpdate();
+        }
+    }
+
+    public static void updateUserProfile(int userId, String email, String phone, String name, String newPasswordHash) throws SQLException {
+        boolean updatePassword = newPasswordHash != null && !newPasswordHash.isEmpty();
+        String sql = updatePassword
+            ? "UPDATE users SET email = ?, phone = ?, name = ?, password_hash = ? WHERE id = ?"
+            : "UPDATE users SET email = ?, phone = ?, name = ? WHERE id = ?";
+
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, email);
+            ps.setString(2, phone);
+            ps.setString(3, name);
+            if (updatePassword) {
+                ps.setString(4, newPasswordHash);
+                ps.setInt(5, userId);
+            } else {
+                ps.setInt(4, userId);
+            }
+            ps.executeUpdate();
+        }
+    }
 }

@@ -49,6 +49,28 @@ public class Logged_MyScrolls {
                       box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
                       background: linear-gradient(135deg, #5a6fd8, #6a4190);
                     }
+                    .upload-btn {
+                      background: linear-gradient(135deg, #16a34a, #22c55e);
+                      color: white;
+                      padding: 14px 32px;
+                      border: none;
+                      border-radius: 12px;
+                      cursor: pointer;
+                      text-decoration: none;
+                      display: inline-flex;
+                      align-items: center;
+                      gap: 8px;
+                      font-weight: 600;
+                      font-size: 16px;
+                      transition: all 0.3s ease;
+                      box-shadow: 0 4px 15px rgba(34, 197, 94, 0.25);
+                      margin-left: 1rem;
+                    }
+                    .upload-btn:hover {
+                      transform: translateY(-3px);
+                      box-shadow: 0 8px 25px rgba(34, 197, 94, 0.4);
+                      background: linear-gradient(135deg, #15803d, #16a34a);
+                    }
                     @keyframes fadeInUp {
                       from { opacity: 0; transform: translateY(20px); }
                       to { opacity: 1; transform: translateY(0); }
@@ -58,6 +80,7 @@ public class Logged_MyScrolls {
                 <body>
                   <div class="container">
                     <a href="/dashboard" class="back-btn">← Back to Dashboard</a>
+                    <a href="/upload" class="upload-btn">➕ Upload New Scroll</a>
                   </div>
                 </body>
                 </html>

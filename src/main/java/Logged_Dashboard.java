@@ -114,7 +114,7 @@ public class Logged_Dashboard {
                 </head>
                 <body>
                   <div class="container">
-                    <a href="/" class="logout-btn">Logout</a>
+                    <a href="/logout" class="logout-btn">Logout</a>
                     <h1>User Dashboard</h1>
                     <div class="content">
                       <p>Welcome! Choose an option below to get started.</p>

@@ -1,205 +1,627 @@
 import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class Web_Server {
+    private static final int PORT = 8081;
+    private static final String COOKIE_NAME = "auth_user";
+
     public static void main(String[] args) {
         try {
             Database.init();
-            ServerSocket serverSocket = new ServerSocket(8081);
-            System.out.println("Server running on http://localhost:8081");
-            
-            while (true) {
-                Socket clientSocket = serverSocket.accept();
-                try {
-                    BufferedReader in = new BufferedReader(new InputStreamReader(clientSocket.getInputStream()));
-                    PrintWriter out = new PrintWriter(clientSocket.getOutputStream());
-                    
-                    // Read the HTTP request
-                    String request = in.readLine();
-                    
-                    // Read and discard the rest of the HTTP headers
-                    String line;
-                    while ((line = in.readLine()) != null && !line.isEmpty()) {
-                    }
-                    
-                    String body;
-                    String path = "/";
-                    String method = "GET";
-                    
-                    // Parse the request to get the method and path
-                    if (request != null) {
-                        String[] parts = request.split(" ");
-                        if (parts.length > 0) {
-                            method = parts[0];
-                        }
-                        if (parts.length > 1) {
-                            path = parts[1];
-                        }
-                    }
-                    
-                    // Handle GET login request with URL parameters
-                    if (method.equals("GET") && path.startsWith("/login")) {
-                        
-                        // Parse URL parameters
-                        String username = "";
-                        String password = "";
-                        
-                        if (path.contains("?")) {
-                            String queryString = path.substring(path.indexOf("?") + 1);
-                            String[] pairs = queryString.split("&");
-                            for (String pair : pairs) {
-                                String[] keyValue = pair.split("=");
-                                if (keyValue.length == 2) {
-                                    if (keyValue[0].equals("username")) {
-                                        username = java.net.URLDecoder.decode(keyValue[1], "UTF-8");
-                                    } else if (keyValue[0].equals("password")) {
-                                        password = java.net.URLDecoder.decode(keyValue[1], "UTF-8");
-                                    }
-                                }
-                            }
-                        }
-                        
-                        try {
-                            boolean ok = Database.checkLogin(username, password);
-
-                            if (ok) {
-                                if (username.equals("admin")) {
-                                    body = Admin_Dashboard.adminPage();
-                                } else {
-                                    body = Logged_Dashboard.dashboardPage();
-                                }
-                            } else {
-                                body = Login_Page.html("Invalid username or password");
-                            }
-                            
-                        } catch (SQLException e) {
-                            e.printStackTrace();
-                            body = Login_Page.html("Database error while logging in");
-                        }
-                    }
-                    // Handle GET requests
-                    else if (path.equals("/guest")) {
-                      body = Guest_Dashboard.guestPage();
-                    } else if (path.equals("/guest-scrolls")) {
-                        // View-all scrolls page (from feat/GuestViewAllScrolls)
-                        java.util.List<String> titles;
-                        try {
-                            titles = Database.getAllScrollTitles();
-                        } catch (SQLException e) {
-                            e.printStackTrace();
-                            titles = java.util.Collections.emptyList();
-                        }
-                        body = Guest_ViewAllScrolls.page(titles);
-                    } else if (path.equals("/browse")) {
-                        body = Guest_Dashboard.guestPage();
-                    } else if (path.equals("/dashboard")) {
-                        body = Logged_Dashboard.dashboardPage();
-                    } else if (path.equals("/admin-dashboard")) {
-                        body = Admin_Dashboard.adminPage();
-                    } else if (path.equals("/admin-browse-scrolls")) {
-                        body = Admin_BrowseScrolls.browsePage();
-                    } else if (path.equals("/browse-scrolls")) {
-                        body = Logged_BrowseScrolls.browsePage();
-                    } else if (path.equals("/admin-my-scrolls")) {
-                        body = Admin_MyScrolls.myScrollsPage();
-                    } else if (path.equals("/my-scrolls")) {
-                        body = Logged_MyScrolls.myScrollsPage();
-                    } else if (path.equals("/admin-profile")) {
-                        body = Admin_Profile.profilePage();
-                    } else if (path.equals("/my-profile")) {
-                        body = Logged_Profile.profilePage();
-                    } else if (path.equals("/admin-user-list")) {
-                        body = Admin_UserList.userListPage();
-                    } else if (path.equals("/admin-scroll-statistics")) {
-                        body = Admin_ScrollStatistics.scrollStatisticsPage();
-                    
-                    } else if (method.equals("GET") && path.startsWith("/register")) {
-                        // Serve form or handle signup submission via query params
-                        String query = null;
-                        if (path.contains("?")) {
-                            query = path.substring(path.indexOf("?") + 1);
-                        }
-                        if (query == null || query.isEmpty()) {
-                            // initial GET -> show form
-                            body = Signup_Page.signupPage();
-                        } else {
-                            // submission via GET params
-                            String username = "";
-                            String email = "";
-                            String phone = "";
-                            String fullName = "";
-                            String password = "";
-                            String confirm = "";
-                            String[] pairs = query.split("&");
-                            for (String pair : pairs) {
-                                String[] kv = pair.split("=", 2);
-                                if (kv.length == 2) {
-                                    String key = kv[0];
-                                    String val = java.net.URLDecoder.decode(kv[1], "UTF-8");
-                                    switch (key) {
-                                        case "username": username = val; break;
-                                        case "email": email = val; break;
-                                        case "phone": phone = val; break;
-                                        case "fullName": fullName = val; break;
-                                        case "password": password = val; break;
-                                        case "confirm": confirm = val; break;
-                                    }
-                                }
-                            }
-                            // Basic validation
-                            if (username.isEmpty() || email.isEmpty() || phone.isEmpty() || fullName.isEmpty() || password.isEmpty() || confirm.isEmpty()) {
-                                body = Signup_Page.signupPage("Please fill in all fields.");
-                            } else if (!password.equals(confirm)) {
-                                body = Signup_Page.signupPage("Passwords do not match.");
-                            } else if (password.length() < 8) {
-                                body = Signup_Page.signupPage("Password must be at least 8 characters.");
-                            } else {
-                                try {
-                                    String hash = Password.hash(password);
-                                    Database.registerUser(username, email, phone, fullName, hash);
-
-                                    body = Signup_Page.signupSuccessOverlay();
-
-                                    System.out.println("User registered successfully -> showing overlay and redirecting");
-                                } catch (SQLException e) {
-                                    String msg = e.getMessage();
-                                    if (msg != null && msg.toLowerCase().contains("unique")) {
-                                        body = Signup_Page.signupPage("That username or email already exists.");
-                                    } else {
-                                        e.printStackTrace();
-                                        body = Signup_Page.signupPage("Database error while creating account.");
-                                    }
-                                }
-                            }
-                        }
-                    } else if (path.equals("/register")) {
-                        body = Signup_Page.signupPage();
-                    } else {
-                        body = Login_Page.html(null);
-                    }
-                    
-                    // Send HTTP response
-                    out.println("HTTP/1.1 200 OK");
-                    out.println("Content-Type: text/html; charset=UTF-8");
-                    out.println("Connection: close");
-                    out.print("Content-Length: " + body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length + "\r\n");
-                    out.print("\r\n");
-                    out.print(body);
-                    out.flush();
-                } catch (Exception e) {
-                    e.printStackTrace();
-                } finally {
-                    try { clientSocket.close(); } catch (IOException ignore) {}
+            try (ServerSocket serverSocket = new ServerSocket(PORT)) {
+                System.out.println("Server running on http://localhost:" + PORT);
+                while (true) {
+                    Socket clientSocket = serverSocket.accept();
+                    handleClient(clientSocket);
                 }
             }
         } catch (IOException e) {
             System.err.println("Server error: " + e.getMessage());
             e.printStackTrace();
         }
+    }
+
+    private static void handleClient(Socket clientSocket) {
+        try (clientSocket;
+             BufferedReader in = new BufferedReader(new InputStreamReader(clientSocket.getInputStream(), StandardCharsets.UTF_8));
+             PrintWriter out = new PrintWriter(new OutputStreamWriter(clientSocket.getOutputStream(), StandardCharsets.UTF_8), false)) {
+
+            String requestLine = in.readLine();
+            if (requestLine == null || requestLine.isEmpty()) {
+                sendResponse(out, Login_Page.html(null), Collections.emptyList());
+                return;
+            }
+
+            Map<String, String> headers = readHeaders(in);
+            int contentLength = parseContentLength(headers);
+            String body = readBody(in, contentLength);
+
+            String method = "GET";
+            String target = "/";
+            String[] parts = requestLine.split(" ");
+            if (parts.length > 0) {
+                method = parts[0];
+            }
+            if (parts.length > 1) {
+                target = parts[1];
+            }
+
+            String path = target;
+            String query = null;
+            int qIndex = target.indexOf('?');
+            if (qIndex >= 0) {
+                path = target.substring(0, qIndex);
+                query = qIndex + 1 < target.length() ? target.substring(qIndex + 1) : "";
+            }
+
+            String currentUser = getCookieValue(headers, COOKIE_NAME);
+
+            List<String> extraHeaders = new ArrayList<>();
+            String responseBody = handleRoute(method, path, query, body, currentUser, extraHeaders);
+
+            sendResponse(out, responseBody, extraHeaders);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static String handleRoute(String method, String path, String query, String body,
+                                      String currentUser, List<String> extraHeaders) {
+        String verb = method.toUpperCase(Locale.ROOT);
+
+        if ("GET".equals(verb) && "/logout".equals(path)) {
+            extraHeaders.add(buildClearCookieHeader());
+            return Login_Page.html("You have been logged out.");
+        }
+
+        if ("GET".equals(verb) && "/".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html(null);
+            }
+            if ("admin".equalsIgnoreCase(currentUser)) {
+                return Admin_Dashboard.adminPage();
+            }
+            return Logged_Dashboard.dashboardPage();
+        }
+
+        if ("GET".equals(verb) && "/login".equals(path)) {
+            if (query == null || query.isEmpty()) {
+                return Login_Page.html(null);
+            }
+            return handleLogin(query, extraHeaders);
+        }
+
+        if ("GET".equals(verb) && "/upload".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in to upload scrolls.");
+            }
+            return Logged_UploadScrolls.uploadPage();
+        }
+
+        if ("POST".equals(verb) && "/upload".equals(path)) {
+            return handleUpload(body, currentUser);
+        }
+
+        if ("GET".equals(verb) && "/guest".equals(path)) {
+            return Guest_Dashboard.guestPage();
+        }
+
+        if ("GET".equals(verb) && "/guest-scrolls".equals(path)) {
+            List<String> titles;
+            try {
+                titles = Database.getAllScrollTitles();
+            } catch (SQLException e) {
+                e.printStackTrace();
+                titles = Collections.emptyList();
+            }
+            return Guest_ViewAllScrolls.page(titles);
+        }
+
+        if ("GET".equals(verb) && "/browse".equals(path)) {
+            return Guest_Dashboard.guestPage();
+        }
+
+        if ("GET".equals(verb) && "/dashboard".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in to view your dashboard.");
+            }
+            if ("admin".equalsIgnoreCase(currentUser)) {
+                return Admin_Dashboard.adminPage();
+            }
+            return Logged_Dashboard.dashboardPage();
+        }
+
+        if ("GET".equals(verb) && "/admin-dashboard".equals(path)) {
+            return Admin_Dashboard.adminPage();
+        }
+
+        if ("GET".equals(verb) && "/admin-browse-scrolls".equals(path)) {
+            return Admin_BrowseScrolls.browsePage();
+        }
+
+        if ("GET".equals(verb) && "/browse-scrolls".equals(path)) {
+            return Logged_BrowseScrolls.browsePage();
+        }
+
+        if ("GET".equals(verb) && "/admin-my-scrolls".equals(path)) {
+            return Admin_MyScrolls.myScrollsPage();
+        }
+
+        if ("GET".equals(verb) && "/my-scrolls".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in to view your scrolls.");
+            }
+            return Logged_MyScrolls.myScrollsPage();
+        }
+
+        if ("GET".equals(verb) && "/admin-profile".equals(path)) {
+            return Admin_Profile.profilePage();
+        }
+
+        if ("/my-profile".equals(path)) {
+            if ("GET".equals(verb)) {
+                return renderProfilePage(currentUser, null, null);
+            } else if ("POST".equals(verb)) {
+                return handleProfileUpdate(body, currentUser);
+            }
+        }
+
+        if ("GET".equals(verb) && "/admin-user-list".equals(path)) {
+            return Admin_UserList.userListPage();
+        }
+
+        if ("GET".equals(verb) && "/admin-scroll-statistics".equals(path)) {
+            return Admin_ScrollStatistics.scrollStatisticsPage();
+        }
+
+        if ("GET".equals(verb) && "/register".equals(path)) {
+            return handleRegister(query);
+        }
+
+        return Login_Page.html(null);
+    }
+
+    private static String handleLogin(String query, List<String> extraHeaders) {
+        Map<String, String> params = parseFormEncoded(query);
+        String username = params.getOrDefault("username", "").trim();
+        String password = params.getOrDefault("password", "");
+
+        if (username.isEmpty() || password.isEmpty()) {
+            return Login_Page.html("Please enter both username and password.");
+        }
+
+        try {
+            boolean ok = Database.checkLogin(username, password);
+            if (ok) {
+                extraHeaders.add(buildSetCookieHeader(username));
+                if ("admin".equalsIgnoreCase(username)) {
+                    return Admin_Dashboard.adminPage();
+                }
+                return Logged_Dashboard.dashboardPage();
+            }
+            return Login_Page.html("Invalid username or password");
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Login_Page.html("Database error while logging in");
+        }
+    }
+
+    private static String handleRegister(String query) {
+        if (query == null || query.isEmpty()) {
+            return Signup_Page.signupPage();
+        }
+
+        Map<String, String> params = parseFormEncoded(query);
+        String username = params.getOrDefault("username", "").trim();
+        String email = params.getOrDefault("email", "").trim();
+        String phone = params.getOrDefault("phone", "").trim();
+        String fullName = params.getOrDefault("fullName", "").trim();
+        String password = params.getOrDefault("password", "");
+        String confirm = params.getOrDefault("confirm", "");
+
+        if (username.isEmpty() || email.isEmpty() || phone.isEmpty() ||
+            fullName.isEmpty() || password.isEmpty() || confirm.isEmpty()) {
+            return Signup_Page.signupPage("Please fill in all fields.");
+        }
+        if (!password.equals(confirm)) {
+            return Signup_Page.signupPage("Passwords do not match.");
+        }
+        if (password.length() < 8) {
+            return Signup_Page.signupPage("Password must be at least 8 characters.");
+        }
+
+        try {
+            String hash = Password.hash(password);
+            Database.registerUser(username, email, phone, fullName, hash);
+            return Signup_Page.signupSuccessOverlay();
+        } catch (SQLException e) {
+            String msg = e.getMessage();
+            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("unique")) {
+                return Signup_Page.signupPage("That username or email already exists.");
+            }
+            e.printStackTrace();
+            return Signup_Page.signupPage("Database error while creating account.");
+        }
+    }
+
+    private static String renderProfilePage(String currentUser, String success, String error) {
+        return renderProfilePage(currentUser, success, error, null);
+    }
+
+    private static String renderProfilePage(String currentUser, String success, String error, Database.UserProfile override) {
+        if (currentUser == null || currentUser.isBlank()) {
+            return Login_Page.html("Please log in to view your profile.");
+        }
+        try {
+            Database.UserProfile profile = override != null ? override : Database.getUserProfile(currentUser);
+            if (profile == null) {
+                return Login_Page.html("Please log in to view your profile.");
+            }
+            return Logged_Profile.profilePage(profile, success, error);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Login_Page.html("Database error while loading your profile.");
+        }
+    }
+
+    private static String handleProfileUpdate(String body, String currentUser) {
+        if (currentUser == null || currentUser.isBlank()) {
+            return Login_Page.html("Please log in to update your profile.");
+        }
+
+        Map<String, String> form = parseFormEncoded(body);
+        String fullName = form.getOrDefault("fullName", "").trim();
+        String email = form.getOrDefault("email", "").trim();
+        String phone = form.getOrDefault("phone", "").trim();
+        String newPassword = form.getOrDefault("newPassword", "").trim();
+        String confirmPassword = form.getOrDefault("confirmPassword", "").trim();
+
+        try {
+            Database.UserProfile currentProfile = Database.getUserProfile(currentUser);
+            if (currentProfile == null) {
+                return Login_Page.html("Please log in again to continue.");
+            }
+
+            Database.UserProfile draftProfile = new Database.UserProfile(
+                currentProfile.id(),
+                currentProfile.username(),
+               email.isEmpty() ? currentProfile.email() : email,
+                phone.isEmpty() ? currentProfile.phone() : phone,
+                fullName.isEmpty() ? currentProfile.name() : fullName
+            );
+
+            if (fullName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
+                return renderProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
+            }
+
+            boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
+            if (changePassword) {
+                if (newPassword.length() < 8) {
+                    return renderProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
+                }
+                if (!newPassword.equals(confirmPassword)) {
+                    return renderProfilePage(currentUser, null, "Password confirmation does not match.", draftProfile);
+                }
+            }
+
+            String passwordHash = changePassword ? Password.hash(newPassword) : null;
+            Database.updateUserProfile(currentProfile.id(), email, phone, fullName, passwordHash);
+
+            Database.UserProfile updated = Database.getUserProfile(currentUser);
+            return renderProfilePage(currentUser, "Profile updated successfully.", null, updated);
+        } catch (SQLException e) {
+            String msg = e.getMessage();
+            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("unique")) {
+                try {
+                    Database.UserProfile currentProfile = Database.getUserProfile(currentUser);
+                    Database.UserProfile draftProfile = new Database.UserProfile(
+                        currentProfile != null ? currentProfile.id() : 0,
+                        currentProfile != null ? currentProfile.username() : currentUser,
+                        email,
+                        phone,
+                        fullName
+                    );
+                    return renderProfilePage(currentUser, null, "That email is already associated with another account.", draftProfile);
+                } catch (SQLException ex) {
+                    ex.printStackTrace();
+                }
+            }
+            e.printStackTrace();
+            return renderProfilePage(currentUser, null, "Database error while updating your profile.", null);
+        }
+    }
+
+    private static String handleUpload(String body, String currentUser) {
+        if (currentUser == null || currentUser.isBlank()) {
+            return Login_Page.html("Please log in to upload scrolls.");
+        }
+
+        Map<String, String> form = parseFormEncoded(body);
+        String title = form.getOrDefault("title", "").trim();
+        String filename = form.getOrDefault("filename", "").trim();
+        String fileB64 = form.get("file_b64");
+
+        if (title.isEmpty()) {
+            return errorPage("Upload failed", "Please provide a title for your scroll.");
+        }
+        if (filename.isEmpty() || fileB64 == null || fileB64.isEmpty()) {
+            return errorPage("Upload failed", "Missing file data. Please select a PDF to upload.");
+        }
+
+        String lowerName = filename.toLowerCase(Locale.ROOT);
+        if (!lowerName.endsWith(".pdf")) {
+            return errorPage("Upload failed", "Only PDF files are accepted.");
+        }
+
+        byte[] fileBytes;
+        try {
+            fileBytes = Base64.getDecoder().decode(fileB64);
+        } catch (IllegalArgumentException ex) {
+            return errorPage("Upload failed", "Could not decode the uploaded file.");
+        }
+
+        if (fileBytes.length < 4 || !looksLikePdf(fileBytes)) {
+            return errorPage("Upload failed", "The uploaded file is not a valid PDF.");
+        }
+
+        try {
+            if (Database.scrollTitleExists(title)) {
+                return errorPage("Upload failed", "A scroll with that title already exists. Please choose a unique name.");
+            }
+
+            Integer userId = Database.findUserIdByUsername(currentUser);
+            if (userId == null) {
+                return Login_Page.html("Please log in again to continue.");
+            }
+
+            File uploadsDir = new File("uploads");
+            if (!uploadsDir.exists() && !uploadsDir.mkdirs()) {
+                return errorPage("Upload failed", "The server could not create the uploads directory.");
+            }
+
+            int scrollId = Database.insertScroll(title, userId);
+            String storedName = resolveStoredFilename(scrollId, title, uploadsDir);
+            File destination = new File(uploadsDir, storedName);
+
+            try (FileOutputStream fos = new FileOutputStream(destination)) {
+                fos.write(fileBytes);
+            } catch (IOException io) {
+                try {
+                    Database.deleteScroll(scrollId);
+                } catch (SQLException ignored) {
+                    // best effort to keep DB consistent
+                }
+                throw io;
+            }
+
+            return successPage("Upload successful",
+                "Your scroll \"" + escapeHtml(title) + "\" has been uploaded as <code>" + escapeHtml(storedName) + "</code>.");
+        } catch (SQLException | IOException e) {
+            e.printStackTrace();
+            return errorPage("Upload failed", "A server error occurred while saving your scroll.");
+        }
+    }
+
+    private static Map<String, String> readHeaders(BufferedReader in) throws IOException {
+        Map<String, String> headers = new HashMap<>();
+        String line;
+        while ((line = in.readLine()) != null && !line.isEmpty()) {
+            int colon = line.indexOf(':');
+            if (colon > 0) {
+                String name = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+                String value = line.substring(colon + 1).trim();
+                headers.put(name, value);
+            }
+        }
+        return headers;
+    }
+
+    private static int parseContentLength(Map<String, String> headers) {
+        String length = headers.getOrDefault("content-length", "0");
+        try {
+            return Integer.parseInt(length);
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    private static String readBody(BufferedReader in, int contentLength) throws IOException {
+        if (contentLength <= 0) {
+            return "";
+        }
+        char[] buffer = new char[contentLength];
+        int totalRead = 0;
+        while (totalRead < contentLength) {
+            int r = in.read(buffer, totalRead, contentLength - totalRead);
+            if (r == -1) {
+                break;
+            }
+            totalRead += r;
+        }
+        return new String(buffer, 0, totalRead);
+    }
+
+    private static void sendResponse(PrintWriter out, String body, List<String> extraHeaders) {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        out.println("HTTP/1.1 200 OK");
+        out.println("Content-Type: text/html; charset=UTF-8");
+        for (String header : extraHeaders) {
+            out.println(header);
+        }
+        out.println("Content-Length: " + bytes.length);
+        out.println("Connection: close");
+        out.println();
+        out.print(body);
+        out.flush();
+    }
+
+    private static Map<String, String> parseFormEncoded(String data) {
+        Map<String, String> result = new HashMap<>();
+        if (data == null || data.isEmpty()) {
+            return result;
+        }
+        String[] pairs = data.split("&");
+        for (String pair : pairs) {
+            if (pair.isEmpty()) {
+                continue;
+            }
+            String[] kv = pair.split("=", 2);
+            String key = urlDecode(kv[0]);
+            String value = kv.length > 1 ? urlDecode(kv[1]) : "";
+            result.put(key, value);
+        }
+        return result;
+    }
+
+    private static String urlDecode(String value) {
+        try {
+            return URLDecoder.decode(value, "UTF-8");
+        } catch (Exception e) {
+            return value;
+        }
+    }
+
+    private static String buildSetCookieHeader(String username) {
+        String encoded;
+        try {
+            encoded = URLEncoder.encode(username, "UTF-8");
+        } catch (Exception e) {
+            encoded = username;
+        }
+        return "Set-Cookie: " + COOKIE_NAME + "=" + encoded + "; Path=/; Max-Age=3600; HttpOnly; SameSite=Lax";
+    }
+
+    private static String buildClearCookieHeader() {
+        return "Set-Cookie: " + COOKIE_NAME + "=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax";
+    }
+
+    private static String getCookieValue(Map<String, String> headers, String name) {
+        String raw = headers.get("cookie");
+        if (raw == null || raw.isEmpty()) {
+            return null;
+        }
+        String[] parts = raw.split(";");
+        for (String part : parts) {
+            String[] kv = part.trim().split("=", 2);
+            if (kv.length == 2 && kv[0].trim().equals(name)) {
+                return urlDecode(kv[1].trim());
+            }
+        }
+        return null;
+    }
+
+    private static boolean looksLikePdf(byte[] data) {
+        return data.length >= 4 &&
+                data[0] == '%' &&
+                data[1] == 'P' &&
+                data[2] == 'D' &&
+                data[3] == 'F';
+    }
+
+    private static String resolveStoredFilename(int scrollId, String title, File uploadsDir) {
+        String base = sanitizeTitleForFilename(title);
+        String candidate = base + ".pdf";
+        File fileCandidate = new File(uploadsDir, candidate);
+        if (fileCandidate.exists()) {
+            candidate = scrollId + "_" + candidate;
+        }
+        return candidate;
+    }
+
+    private static String sanitizeTitleForFilename(String title) {
+        String cleaned = title.trim().replaceAll("[^a-zA-Z0-9_-]", "_");
+        cleaned = cleaned.replaceAll("_+", "_");
+        if (cleaned.isEmpty()) {
+            cleaned = "scroll";
+        }
+        return cleaned;
+    }
+
+    private static String escapeHtml(String value) {
+        return value
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;");
+    }
+
+    private static String successPage(String heading, String message) {
+        return """
+            <!doctype html>
+            <html lang="en">
+            <head>
+              <meta charset="utf-8">
+              <title>Upload Result</title>
+              <style>
+                body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 2rem; background: #f6f8fb; }
+                .card { max-width: 640px; margin: 4rem auto; background: white; border-radius: 16px; padding: 2rem;
+                        box-shadow: 0 16px 40px rgba(0,0,0,0.08); text-align: center; }
+                h2 { color: #1a7f37; margin-bottom: 1rem; }
+                p { color: #444; font-size: 1rem; line-height: 1.5; }
+                a { display: inline-block; margin-top: 1.5rem; padding: 0.8rem 1.4rem; background: #2b7be4; color: white;
+                    border-radius: 10px; text-decoration: none; }
+                a.secondary { background: #e2e8f0; color: #1a202c; margin-left: 0.5rem; }
+              </style>
+            </head>
+            <body>
+              <div class="card">
+                <h2>%s</h2>
+                <p>%s</p>
+                <div>
+                  <a href="/my-scrolls">Go to My Scrolls</a>
+                  <a class="secondary" href="/upload">Upload another</a>
+                </div>
+              </div>
+            </body>
+            </html>
+            """.formatted(escapeHtml(heading), message);
+    }
+
+    private static String errorPage(String heading, String message) {
+        return """
+            <!doctype html>
+            <html lang="en">
+            <head>
+              <meta charset="utf-8">
+              <title>Upload Error</title>
+              <style>
+                body { font-family: 'Segoe UI', Arial, sans-serif; margin: 0; padding: 2rem; background: #fff5f5; }
+                .card { max-width: 640px; margin: 4rem auto; background: white; border-radius: 16px; padding: 2rem;
+                        box-shadow: 0 16px 40px rgba(0,0,0,0.1); text-align: center; border: 1px solid #feb2b2; }
+                h2 { color: #c53030; margin-bottom: 1rem; }
+                p { color: #4a5568; font-size: 1rem; line-height: 1.5; }
+                a { display: inline-block; margin-top: 1.5rem; padding: 0.8rem 1.4rem; background: #c53030; color: white;
+                    border-radius: 10px; text-decoration: none; }
+              </style>
+            </head>
+            <body>
+              <div class="card">
+                <h2>%s</h2>
+                <p>%s</p>
+                <div>
+                  <a href="/upload">Back to upload</a>
+                </div>
+              </div>
+            </body>
+            </html>
+            """.formatted(escapeHtml(heading), escapeHtml(message));
     }
 }

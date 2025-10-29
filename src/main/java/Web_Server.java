@@ -172,8 +172,12 @@ public class Web_Server {
             return Logged_MyScrolls.myScrollsPage();
         }
 
-        if ("GET".equals(verb) && "/admin-profile".equals(path)) {
-            return Admin_Profile.profilePage();
+        if ("/admin-profile".equals(path)) {
+            if ("GET".equals(verb)) {
+                return renderAdminProfilePage(currentUser, null, null);
+            } else if ("POST".equals(verb)) {
+                return handleAdminProfileUpdate(body, currentUser);
+            }
         }
 
         if ("/my-profile".equals(path)) {
@@ -282,6 +286,29 @@ public class Web_Server {
         }
     }
 
+    private static String renderAdminProfilePage(String currentUser, String success, String error) {
+        return renderAdminProfilePage(currentUser, success, error, null);
+    }
+
+    private static String renderAdminProfilePage(String currentUser, String success, String error, Database.UserProfile override) {
+        if (currentUser == null || currentUser.isBlank()) {
+            return Login_Page.html("Please log in to view your admin profile.");
+        }
+        if (!"admin".equalsIgnoreCase(currentUser)) {
+            return Login_Page.html("Access denied: admin profile is only available to admin users.");
+        }
+        try {
+            Database.UserProfile profile = override != null ? override : Database.getUserProfile(currentUser);
+            if (profile == null) {
+                return Login_Page.html("Please log in to view your admin profile.");
+            }
+            return Admin_Profile.profilePage(profile, success, error);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Login_Page.html("Database error while loading the admin profile.");
+        }
+    }
+
     private static String handleProfileUpdate(String body, String currentUser) {
         if (currentUser == null || currentUser.isBlank()) {
             return Login_Page.html("Please log in to update your profile.");
@@ -303,7 +330,7 @@ public class Web_Server {
             Database.UserProfile draftProfile = new Database.UserProfile(
                 currentProfile.id(),
                 currentProfile.username(),
-               email.isEmpty() ? currentProfile.email() : email,
+                email.isEmpty() ? currentProfile.email() : email,
                 phone.isEmpty() ? currentProfile.phone() : phone,
                 fullName.isEmpty() ? currentProfile.name() : fullName
             );
@@ -346,6 +373,76 @@ public class Web_Server {
             }
             e.printStackTrace();
             return renderProfilePage(currentUser, null, "Database error while updating your profile.", null);
+        }
+    }
+
+    private static String handleAdminProfileUpdate(String body, String currentUser) {
+        if (currentUser == null || currentUser.isBlank()) {
+            return Login_Page.html("Please log in to update your admin profile.");
+        }
+        if (!"admin".equalsIgnoreCase(currentUser)) {
+            return Login_Page.html("Access denied: only admins can update the admin profile.");
+        }
+
+        Map<String, String> form = parseFormEncoded(body);
+        String fullName = form.getOrDefault("fullName", "").trim();
+        String email = form.getOrDefault("email", "").trim();
+        String phone = form.getOrDefault("phone", "").trim();
+        String newPassword = form.getOrDefault("newPassword", "").trim();
+        String confirmPassword = form.getOrDefault("confirmPassword", "").trim();
+
+        try {
+            Database.UserProfile currentProfile = Database.getUserProfile(currentUser);
+            if (currentProfile == null) {
+                return Login_Page.html("Please log in again to continue.");
+            }
+
+            Database.UserProfile draftProfile = new Database.UserProfile(
+                currentProfile.id(),
+                currentProfile.username(),
+                email.isEmpty() ? currentProfile.email() : email,
+                phone.isEmpty() ? currentProfile.phone() : phone,
+                fullName.isEmpty() ? currentProfile.name() : fullName
+            );
+
+            if (fullName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
+                return renderAdminProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
+            }
+
+            boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
+            if (changePassword) {
+                if (newPassword.length() < 8) {
+                    return renderAdminProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
+                }
+                if (!newPassword.equals(confirmPassword)) {
+                    return renderAdminProfilePage(currentUser, null, "Password confirmation does not match.", draftProfile);
+                }
+            }
+
+            String passwordHash = changePassword ? Password.hash(newPassword) : null;
+            Database.updateUserProfile(currentProfile.id(), email, phone, fullName, passwordHash);
+
+            Database.UserProfile updated = Database.getUserProfile(currentUser);
+            return renderAdminProfilePage(currentUser, "Admin profile updated successfully.", null, updated);
+        } catch (SQLException e) {
+            String msg = e.getMessage();
+            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("unique")) {
+                try {
+                    Database.UserProfile currentProfile = Database.getUserProfile(currentUser);
+                    Database.UserProfile draftProfile = new Database.UserProfile(
+                        currentProfile != null ? currentProfile.id() : 0,
+                        currentProfile != null ? currentProfile.username() : currentUser,
+                        email,
+                        phone,
+                        fullName
+                    );
+                    return renderAdminProfilePage(currentUser, null, "That email is already associated with another account.", draftProfile);
+                } catch (SQLException ex) {
+                    ex.printStackTrace();
+                }
+            }
+            e.printStackTrace();
+            return renderAdminProfilePage(currentUser, null, "Database error while updating the admin profile.", null);
         }
     }
 

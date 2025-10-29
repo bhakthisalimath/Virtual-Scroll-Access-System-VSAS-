@@ -10,6 +10,9 @@ public class Database {
     private static final String URL = "jdbc:sqlite:vsas.db";
 
     public record UserProfile(int id, String username, String email, String phone, String name) {}
+    public record ScrollSummary(int id, String title) {}
+    public record ScrollDetails(int id, String title, String uploaderName, String createdAt) {}
+
 
     public static Connection get() throws SQLException {
         return DriverManager.getConnection(URL);
@@ -88,6 +91,50 @@ public class Database {
             e.printStackTrace();
             throw new RuntimeException("DB init failed", e);
         }
+    }
+
+    public static java.util.List<ScrollSummary> listAllScrollSummaries() throws SQLException {
+        java.util.ArrayList<ScrollSummary> list = new java.util.ArrayList<>();
+        String sql = """
+            SELECT s.id, s.title
+            FROM scrolls s
+            ORDER BY s.created_at DESC, s.id DESC
+        """;
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql);
+            ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new ScrollSummary(rs.getInt("id"), rs.getString("title")));
+            }
+        }
+        return list;
+    }
+
+    // Find full details for preview page header
+    public static ScrollDetails findScrollById(int id) throws SQLException {
+        String sql = """
+            SELECT s.id, s.title, s.created_at,
+                COALESCE(u.name, 'Anonymous') AS uploader_name
+            FROM scrolls s
+            LEFT JOIN users u ON u.id = s.uploader_id
+            WHERE s.id = ?
+            LIMIT 1
+        """;
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new ScrollDetails(
+                        rs.getInt("id"),
+                        rs.getString("title"),
+                        rs.getString("uploader_name"),
+                        rs.getString("created_at")
+                    );
+                }
+            }
+        }
+        return null; // not found
     }
 
     // Minimal register (expects already-hashed password)

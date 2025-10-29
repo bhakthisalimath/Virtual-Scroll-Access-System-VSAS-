@@ -10,6 +10,8 @@ import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -18,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
 
 public class Web_Server {
     private static final int PORT = 8081;
@@ -125,15 +128,49 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/guest-scrolls".equals(path)) {
-            List<String> titles;
+            List<String> anchors;
             try {
-                titles = Database.getAllScrollTitles();
+                List<Database.ScrollSummary> rows = Database.listAllScrollSummaries();
+                anchors = new ArrayList<>();
+                for (Database.ScrollSummary row : rows) {
+                    String t = row.title() == null ? "(untitled)" : row.title();
+                    String safeTitle = escapeHtml(t);
+                    String href = "/scroll/" + row.id() + "/preview";
+                    anchors.add(
+                        "<div class=\"scroll-row\">" +
+                        "<span class=\"scroll-title\">" + safeTitle + "</span>" +
+                        "<a class=\"preview-link btn\" href=\"" + href + "\">Preview</a>" +
+                        "</div>"
+                    );
+
+                }
             } catch (SQLException e) {
                 e.printStackTrace();
-                titles = Collections.emptyList();
+                anchors = Collections.emptyList();
             }
-            return Guest_ViewAllScrolls.page(titles);
+            return Guest_ViewAllScrolls.pageWithAnchors(anchors);
         }
+
+        // /scroll/{id}/preview
+        if ("GET".equals(verb) && path.startsWith("/scroll/") && path.endsWith("/preview")) {
+            Integer id = parseScrollId(path, "/preview");
+            if (id == null) {
+                return errorPage("Not found", "The requested scroll does not exist.");
+            }
+            Database.ScrollDetails details = null;
+            try {
+                details = Database.findScrollById(id);
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+            if (details == null) {
+                return errorPage("Not found", "The requested scroll does not exist.");
+            }
+
+            byte[] pdfBytes = loadScrollPdfBytes(id, details.title());
+            return Guest_ScrollPreview.page(details.title(), details.uploaderName(), details.createdAt(), pdfBytes);
+        }
+
 
         if ("GET".equals(verb) && "/browse".equals(path)) {
             return Guest_Dashboard.guestPage();
@@ -562,6 +599,31 @@ public class Web_Server {
             .replace(">", "&gt;")
             .replace("\"", "&quot;");
     }
+
+    private static Integer parseScrollId(String path, String suffix) {
+    // path like /scroll/123/preview ; strip suffix and parse middle segment
+    try {
+        String trimmed = path.substring(0, path.length() - suffix.length());
+        String[] parts = trimmed.split("/");
+        String idPart = parts[parts.length - 1];
+        return Integer.parseInt(idPart);
+    } catch (Exception e) {
+        return null;
+    }
+}
+
+    private static byte[] loadScrollPdfBytes(int scrollId, String title) {
+        // reconstruct stored filename (either "<base>.pdf" or "<id>_<base>.pdf")
+        String base = sanitizeTitleForFilename(title);
+        Path p1 = Path.of("uploads", scrollId + "_" + base + ".pdf");
+        Path p2 = Path.of("uploads", base + ".pdf");
+        try {
+            if (Files.exists(p1)) return Files.readAllBytes(p1);
+            if (Files.exists(p2)) return Files.readAllBytes(p2);
+        } catch (IOException ignored) { }
+        return null; // not found
+    }
+
 
     private static String successPage(String heading, String message) {
         return """

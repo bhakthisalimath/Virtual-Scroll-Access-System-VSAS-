@@ -165,7 +165,38 @@ public class Admin_Profile {
                     <h1>My Profile</h1>
                     %s
                     %s
-                    <form method="POST" action="/my-profile">
+                    <form method="POST" action="/admin-profile">
+                      <fieldset class="avatar-picker" style="margin-top:1.5rem;">
+                        <legend style="font-weight:600; color:#333; margin-bottom:.5rem;">Admin profile photo</legend>
+                        <p style="margin:.25rem 0 1rem; color:#666;">Choose one of the preset avatars:</p>
+                        <div class="avatar-grid" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 1rem;">
+                          <label class="avatar-card" style="border:1px solid #eee; border-radius:12px; padding:1rem; text-align:center; cursor:pointer;">
+                            <input type="radio" name="avatarId" value="1" style="margin-bottom:.5rem;" />
+                            <img src="/static/1.png" alt="Avatar 1" style="width:96px; height:96px; border-radius:50%%; display:block; margin:0 auto .5rem;" />
+                            <div style="font-size:.9rem; color:#444;">Avatar 1</div>
+                          </label>
+                          <label class="avatar-card" style="border:1px solid #eee; border-radius:12px; padding:1rem; text-align:center; cursor:pointer;">
+                            <input type="radio" name="avatarId" value="2" style="margin-bottom:.5rem;" />
+                            <img src="/static/2.png" alt="Avatar 2" style="width:96px; height:96px; border-radius:50%%; display:block; margin:0 auto .5rem;" />
+                            <div style="font-size:.9rem; color:#444;">Avatar 2</div>
+                          </label>
+                          <label class="avatar-card" style="border:1px solid #eee; border-radius:12px; padding:1rem; text-align:center; cursor:pointer;">
+                            <input type="radio" name="avatarId" value="3" style="margin-bottom:.5rem;" />
+                            <img src="/static/3.png" alt="Avatar 3" style="width:96px; height:96px; border-radius:50%%; display:block; margin:0 auto .5rem;" />
+                            <div style="font-size:.9rem; color:#444;">Avatar 3</div>
+                          </label>
+                          <label class="avatar-card" style="border:1px solid #eee; border-radius:12px; padding:1rem; text-align:center; cursor:pointer;">
+                            <input type="radio" name="avatarId" value="4" style="margin-bottom:.5rem;" />
+                            <img src="/static/4.png" alt="Avatar 4" style="width:96px; height:96px; border-radius:50%%; display:block; margin:0 auto .5rem;" />
+                            <div style="font-size:.9rem; color:#444;">Avatar 4</div>
+                          </label>
+                          <label class="avatar-card" style="border:1px solid #eee; border-radius:12px; padding:1rem; text-align:center; cursor:pointer;">
+                            <input type="radio" name="avatarId" value="5" style="margin-bottom:.5rem;" />
+                            <img src="/static/5.png" alt="Avatar 5" style="width:96px; height:96px; border-radius:50%%; display:block; margin:0 auto .5rem;" />
+                            <div style="font-size:.9rem; color:#444;">Avatar 5</div>
+                          </label>
+                        </div>
+                      </fieldset>
                       <div class="grid">
                         <div class="field">
                           <label for="username">Username</label>

@@ -16,6 +16,7 @@ public class Logged_Dashboard {
                       background: white;
                     }
                     .container {
+                      position: relative;
                       max-width: 1200px;
                       margin: 0 auto;
                       background: white;
@@ -110,10 +111,28 @@ public class Logged_Dashboard {
                       font-size: 0.9rem;
                       line-height: 1.5;
                     }
+                    .avatar-spot {
+                      position: absolute;
+                      top: 16px;
+                      right: 20px;
+                      display: flex;
+                      align-items: center;
+                      gap: 10px;
+                    }
+                    .avatar-spot img {
+                      width: 40px;
+                      height: 40px;
+                      border-radius: 50%%;
+                      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+                      display: block;
+                    }
                   </style>
                 </head>
                 <body>
                   <div class="container">
+                    <div class="avatar-spot">
+                      <img id="avatarImg" src="/static/1.png" alt="Profile">
+                    </div>
                     <a href="/logout" class="logout-btn">Logout</a>
                     <h1>User Dashboard</h1>
                     <div class="content">
@@ -140,6 +159,14 @@ public class Logged_Dashboard {
                       </a>
                     </div>
                   </div>
+               <script>
+                (function(){
+                  var img = document.getElementById('avatarImg');
+                  if (img) {
+                    img.src = '/avatar?_=' + Date.now(); // cache-bust
+                  }
+                })();
+              </script>
                 </body>
                 </html>
                 """;

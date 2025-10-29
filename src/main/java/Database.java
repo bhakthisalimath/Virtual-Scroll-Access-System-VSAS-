@@ -110,7 +110,6 @@ public class Database {
         return list;
     }
 
-    // Find full details for preview page header
     public static ScrollDetails findScrollById(int id) throws SQLException {
         String sql = """
             SELECT s.id, s.title, s.created_at,
@@ -134,7 +133,7 @@ public class Database {
                 }
             }
         }
-        return null; // not found
+        return null; 
     }
 
     // Minimal register (expects already-hashed password)

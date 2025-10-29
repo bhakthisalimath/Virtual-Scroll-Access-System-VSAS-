@@ -6,11 +6,41 @@ public class Guest_ScrollPreview {
         String titleSafe = escape(title == null ? "(untitled)" : title);
         String uploaderSafe = escape(uploader == null ? "Anonymous" : uploader);
         String createdSafe = escape(createdAt == null ? "" : createdAt);
-        String b64 = pdfBytes == null ? "" : Base64.getEncoder().encodeToString(pdfBytes);
 
-        String pdfEmbed = pdfBytes == null
-                ? "<div class=\"err\">The PDF file could not be found on the server.</div>"
-                : "<embed type=\"application/pdf\" src=\"data:application/pdf;base64," + b64 + "\" class=\"pdf\" />";
+        boolean hasPdf = pdfBytes != null && pdfBytes.length >= 32;
+        String b64 = hasPdf ? Base64.getEncoder().encodeToString(pdfBytes) : "";
+
+        String viewerBlock = hasPdf
+            ? String.format("""
+                <iframe id="pdfFrame" class="pdf" title="PDF preview"></iframe>
+                <script>
+                  (function(){
+                    const b64 = '%1$s';
+                    try {
+                      const byteChars = atob(b64);
+                      const bytes = new Uint8Array(byteChars.length);
+                      for (let i = 0; i < byteChars.length; i++) {
+                        bytes[i] = byteChars.charCodeAt(i);
+                      }
+                      const blob = new Blob([bytes], { type: 'application/pdf' });
+                      const url = URL.createObjectURL(blob);
+                      document.getElementById('pdfFrame').src = url;
+                    } catch (e) {
+                      console.error(e);
+                      const err = document.createElement('div');
+                      err.className = 'err';
+                      err.textContent = 'We loaded the scroll but your browser could not render the PDF.';
+                      document.querySelector('.card').appendChild(err);
+                    }
+                  })();
+                </script>
+                """, b64)
+            : """
+                <div class="err">
+                  We couldn’t locate a PDF file for this scroll in the <code>uploads/</code> directory.
+                  Ensure a matching file exists (e.g., <code>uploads/&lt;id&gt;_&lt;sanitized-title&gt;.pdf</code> or <code>uploads/&lt;sanitized-title&gt;.pdf</code>) and refresh.
+                </div>
+                """;
 
         return """
             <!doctype html>
@@ -28,12 +58,11 @@ public class Guest_ScrollPreview {
                 .pdf { width:100%%; height:80vh; border:1px solid #e5e7eb; border-radius:8px; }
                 .back { display:inline-block; margin-bottom:12px; text-decoration:none; }
                 .err { color:#b91c1c; background:#fef2f2; border:1px solid #fecaca; padding:12px; border-radius:8px; }
+                code { background:#eef2f7; padding:2px 6px; border-radius:4px; }
               </style>
             </head>
             <body>
-              <header>
-                <h1>Preview</h1>
-              </header>
+              <header><h1>Preview</h1></header>
               <div class="wrap">
                 <a class="back" href="/guest-scrolls">&#8592; Back to all scrolls</a>
                 <div class="card">
@@ -44,7 +73,7 @@ public class Guest_ScrollPreview {
               </div>
             </body>
             </html>
-        """.formatted(titleSafe, titleSafe, uploaderSafe, createdSafe, pdfEmbed);
+        """.formatted(titleSafe, titleSafe, uploaderSafe, createdSafe, viewerBlock);
     }
 
     private static String escape(String s) {

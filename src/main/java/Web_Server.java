@@ -10,7 +10,6 @@ import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -626,15 +625,69 @@ public class Web_Server {
 }
 
     private static byte[] loadScrollPdfBytes(int scrollId, String title) {
-        // reconstruct stored filename (either "<base>.pdf" or "<id>_<base>.pdf")
-        String base = sanitizeTitleForFilename(title);
-        Path p1 = Path.of("uploads", scrollId + "_" + base + ".pdf");
-        Path p2 = Path.of("uploads", base + ".pdf");
+        Path p = findPdfPath(scrollId, title);
+        if (p == null) return null;
         try {
-            if (Files.exists(p1)) return Files.readAllBytes(p1);
-            if (Files.exists(p2)) return Files.readAllBytes(p2);
-        } catch (IOException ignored) { }
-        return null; // not found
+            byte[] bytes = java.nio.file.Files.readAllBytes(p);
+            // guard: very small files likely not valid pdf
+            if (bytes.length < 32) return null;
+            return bytes;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Path findPdfPath(int scrollId, String title) {
+        try {
+            java.nio.file.Path uploads = java.nio.file.Path.of("uploads");
+            if (!java.nio.file.Files.isDirectory(uploads)) return null;
+
+            String base = sanitizeTitleForFilename(title == null ? "" : title);
+            // Try exact common patterns, in priority order
+            java.util.List<java.nio.file.Path> candidates = new java.util.ArrayList<>();
+            candidates.add(uploads.resolve(scrollId + "_" + base + ".pdf"));
+            candidates.add(uploads.resolve(base + ".pdf"));
+
+            for (java.nio.file.Path c : candidates) {
+                if (java.nio.file.Files.exists(c)) return c;
+            }
+
+            // Fallback 1: any file starting with "<id>_"
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, scrollId + "_*.pdf")) {
+                for (java.nio.file.Path p : ds) return p;
+            }
+
+            // Fallback 2: any file containing the id anywhere
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, "*" + scrollId + "*.pdf")) {
+                for (java.nio.file.Path p : ds) return p;
+            }
+
+            // Fallback 3: any file starting with sanitized title
+            if (!base.isBlank()) {
+                try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                            java.nio.file.Files.newDirectoryStream(uploads, base + "*.pdf")) {
+                    for (java.nio.file.Path p : ds) return p;
+                }
+            }
+
+            // Last resort: if there's exactly one PDF in uploads, use it.
+            java.nio.file.Path single = null;
+            int count = 0;
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, "*.pdf")) {
+                for (java.nio.file.Path p : ds) {
+                    single = p;
+                    count++;
+                    if (count > 1) break;
+                }
+            }
+            return (count == 1) ? single : null;
+
+        } catch (Exception e) {
+            return null;
+        }
     }
 
 

@@ -229,6 +229,7 @@ public class Database {
             ps.setString(2, username);
             ps.executeUpdate();
         }
+    }
 
     public static String getName(String username) throws SQLException {
         try (Connection c = get();

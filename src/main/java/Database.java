@@ -63,7 +63,7 @@ public class Database {
                         "INSERT INTO users(username, email, phone, name, password_hash, user_type) VALUES (?, ?, ?, ?, ?, ?)")) {
                         ps.setString(1, "admin");
                         ps.setString(2, "admin@gmail.com");
-                        ps.setString(3, "123456789");
+                        ps.setString(3, "1234567890");
                         ps.setString(4, "admin");
                         ps.setString(5, Password.hash("admin.12345"));
                         ps.setInt(6, 0); // 0 = admin
@@ -79,7 +79,7 @@ public class Database {
                         "INSERT INTO users(username, email, phone, name, password_hash, user_type) VALUES (?, ?, ?, ?, ?, ?)")) {
                         ps.setString(1, "user");
                         ps.setString(2, "user@gmail.com");
-                        ps.setString(3, "987654321");
+                        ps.setString(3, "9876543210");
                         ps.setString(4, "user");
                         ps.setString(5, Password.hash("user.12345"));
                         ps.setInt(6, 1);

@@ -1,5 +1,5 @@
 public class Logged_Dashboard {
-    public static String dashboardPage() {
+    public static String dashboardPage(String name) {
         return """
                 <!doctype html>
                 <html lang="en">
@@ -92,7 +92,7 @@ public class Logged_Dashboard {
                       width: 60px;
                       height: 60px;
                       background: linear-gradient(135deg, #667eea, #764ba2);
-                      border-radius: 50%;
+                      border-radius: 50%%;
                       display: flex;
                       align-items: center;
                       justify-content: center;
@@ -136,7 +136,7 @@ public class Logged_Dashboard {
                     <a href="/logout" class="logout-btn">Logout</a>
                     <h1>User Dashboard</h1>
                     <div class="content">
-                      <p>Welcome! Choose an option below to get started.</p>
+                      <p>Welcome %s! Choose an option below to get started.</p>
                     </div>
                     
                     <div class="feature-grid">
@@ -169,6 +169,6 @@ public class Logged_Dashboard {
               </script>
                 </body>
                 </html>
-                """;
+                """.formatted(name);
     }
 }

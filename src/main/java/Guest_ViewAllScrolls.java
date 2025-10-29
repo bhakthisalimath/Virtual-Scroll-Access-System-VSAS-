@@ -80,6 +80,78 @@ public class Guest_ViewAllScrolls {
         """.formatted(items.toString());
     }
 
+    public static String pageWithAnchors(java.util.List<String> anchors) {
+        StringBuilder items = new StringBuilder();
+        if (anchors == null || anchors.isEmpty()) {
+            items.append("""
+                <li class="empty">No scrolls available yet.</li>
+            """);
+        } else {
+            for (String a : anchors) {
+                // anchors already escaped/constructed; do not escape again
+                items.append("<li class=\"title-item\">" + a + "</li>\n");
+            }
+        }
+
+        return """
+                <!doctype html>
+                <html lang="en">
+                <head>
+                  <meta charset="utf-8">
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <title>Browse Scrolls</title>
+                  <style>
+                    body { font-family: 'Segoe UI', Arial, sans-serif; margin:0; background:#f6f8fb; }
+                    header { padding:16px 24px; background:#0d1b2a; color:#fff; }
+                    .wrap { padding:24px; max-width:960px; margin:0 auto; }
+                    .card { background:#fff; border-radius:12px; box-shadow:0 6px 16px rgba(0,0,0,0.08); padding:20px; }
+                    ul.titles { list-style:none; padding:0; margin:0; }
+                    li.title-item { padding:12px 8px; border-bottom:1px solid #eef2f7; }
+                    li.title-item:last-child { border-bottom:none; }
+                    a.preview-link { text-decoration:none; }
+                    a.preview-link:hover { text-decoration:underline; }
+                    .empty { color:#6b7280; padding:16px; }
+                    
+                                        .scroll-row {
+                      display: flex;
+                      justify-content: space-between;
+                      align-items: center;
+                      padding: 12px 8px;
+                      border-bottom: 1px solid #eef2f7;
+                    }
+                    .scroll-title {
+                      font-weight: 500;
+                      color: #0f172a;
+                    }
+                    .btn {
+                      background: #1d4ed8;
+                      color: #fff;
+                      padding: 6px 14px;
+                      border-radius: 6px;
+                      font-size: 14px;
+                      text-decoration: none;
+                      transition: background 0.2s ease-in-out;
+                    }
+                    .btn:hover {
+                      background: #2563eb;
+                    }
+
+                  </style>
+                </head>
+                <body>
+                  <header><h1>All Scrolls</h1></header>
+                  <div class="wrap">
+                    <section class="card">
+                      <ul class="titles">
+                        %s
+                      </ul>
+                    </section>
+                  </div>
+                </body>
+                </html>
+            """.formatted(items.toString());
+    }
+    
     private static String escape(String s) {
         return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
     }

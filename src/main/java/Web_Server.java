@@ -11,6 +11,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -19,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+
 
 public class Web_Server {
     private static final int PORT = 8081;
@@ -111,7 +113,13 @@ public class Web_Server {
             if ("admin".equalsIgnoreCase(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
-            return Logged_Dashboard.dashboardPage();
+            try {
+                String fullName = Database.getName(currentUser);
+                return Logged_Dashboard.dashboardPage(fullName);
+            } catch (SQLException e) {
+                e.printStackTrace();
+                return Logged_Dashboard.dashboardPage("X");
+            }
         }
 
         if ("GET".equals(verb) && "/login".equals(path)) {
@@ -137,15 +145,49 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/guest-scrolls".equals(path)) {
-            List<String> titles;
+            List<String> anchors;
             try {
-                titles = Database.getAllScrollTitles();
+                List<Database.ScrollSummary> rows = Database.listAllScrollSummaries();
+                anchors = new ArrayList<>();
+                for (Database.ScrollSummary row : rows) {
+                    String t = row.title() == null ? "(untitled)" : row.title();
+                    String safeTitle = escapeHtml(t);
+                    String href = "/scroll/" + row.id() + "/preview";
+                    anchors.add(
+                        "<div class=\"scroll-row\">" +
+                        "<span class=\"scroll-title\">" + safeTitle + "</span>" +
+                        "<a class=\"preview-link btn\" href=\"" + href + "\">Preview</a>" +
+                        "</div>"
+                    );
+
+                }
             } catch (SQLException e) {
                 e.printStackTrace();
-                titles = Collections.emptyList();
+                anchors = Collections.emptyList();
             }
-            return Guest_ViewAllScrolls.page(titles);
+            return Guest_ViewAllScrolls.pageWithAnchors(anchors);
         }
+
+        // /scroll/{id}/preview
+        if ("GET".equals(verb) && path.startsWith("/scroll/") && path.endsWith("/preview")) {
+            Integer id = parseScrollId(path, "/preview");
+            if (id == null) {
+                return errorPage("Not found", "The requested scroll does not exist.");
+            }
+            Database.ScrollDetails details = null;
+            try {
+                details = Database.findScrollById(id);
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+            if (details == null) {
+                return errorPage("Not found", "The requested scroll does not exist.");
+            }
+
+            byte[] pdfBytes = loadScrollPdfBytes(id, details.title());
+            return Guest_ScrollPreview.page(details.title(), details.uploaderName(), details.createdAt(), pdfBytes);
+        }
+
 
         if ("GET".equals(verb) && "/browse".equals(path)) {
             return Guest_Dashboard.guestPage();
@@ -158,7 +200,13 @@ public class Web_Server {
             if ("admin".equalsIgnoreCase(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
-            return Logged_Dashboard.dashboardPage();
+            try {
+                String fullName = Database.getName(currentUser);
+                return Logged_Dashboard.dashboardPage(fullName);
+            } catch (SQLException e) {
+                e.printStackTrace();
+                return Logged_Dashboard.dashboardPage("X");
+            }
         }
 
         if ("GET".equals(verb) && "/admin-dashboard".equals(path)) {
@@ -231,7 +279,8 @@ public class Web_Server {
                 if ("admin".equalsIgnoreCase(username)) {
                     return Admin_Dashboard.adminPage();
                 }
-                return Logged_Dashboard.dashboardPage();
+                String fullName = Database.getName(username);
+                return Logged_Dashboard.dashboardPage(fullName);
             }
             return Login_Page.html("Invalid username or password");
         } catch (SQLException e) {
@@ -793,6 +842,85 @@ public class Web_Server {
             .replace(">", "&gt;")
             .replace("\"", "&quot;");
     }
+
+    private static Integer parseScrollId(String path, String suffix) {
+    // path like /scroll/123/preview ; strip suffix and parse middle segment
+    try {
+        String trimmed = path.substring(0, path.length() - suffix.length());
+        String[] parts = trimmed.split("/");
+        String idPart = parts[parts.length - 1];
+        return Integer.parseInt(idPart);
+    } catch (Exception e) {
+        return null;
+    }
+}
+
+    private static byte[] loadScrollPdfBytes(int scrollId, String title) {
+        Path p = findPdfPath(scrollId, title);
+        if (p == null) return null;
+        try {
+            byte[] bytes = java.nio.file.Files.readAllBytes(p);
+            // guard: very small files likely not valid pdf
+            if (bytes.length < 32) return null;
+            return bytes;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Path findPdfPath(int scrollId, String title) {
+        try {
+            java.nio.file.Path uploads = java.nio.file.Path.of("uploads");
+            if (!java.nio.file.Files.isDirectory(uploads)) return null;
+
+            String base = sanitizeTitleForFilename(title == null ? "" : title);
+            // Try exact common patterns, in priority order
+            java.util.List<java.nio.file.Path> candidates = new java.util.ArrayList<>();
+            candidates.add(uploads.resolve(scrollId + "_" + base + ".pdf"));
+            candidates.add(uploads.resolve(base + ".pdf"));
+
+            for (java.nio.file.Path c : candidates) {
+                if (java.nio.file.Files.exists(c)) return c;
+            }
+
+            // Fallback 1: any file starting with "<id>_"
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, scrollId + "_*.pdf")) {
+                for (java.nio.file.Path p : ds) return p;
+            }
+
+            // Fallback 2: any file containing the id anywhere
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, "*" + scrollId + "*.pdf")) {
+                for (java.nio.file.Path p : ds) return p;
+            }
+
+            // Fallback 3: any file starting with sanitized title
+            if (!base.isBlank()) {
+                try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                            java.nio.file.Files.newDirectoryStream(uploads, base + "*.pdf")) {
+                    for (java.nio.file.Path p : ds) return p;
+                }
+            }
+
+            // Last resort: if there's exactly one PDF in uploads, use it.
+            java.nio.file.Path single = null;
+            int count = 0;
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, "*.pdf")) {
+                for (java.nio.file.Path p : ds) {
+                    single = p;
+                    count++;
+                    if (count > 1) break;
+                }
+            }
+            return (count == 1) ? single : null;
+
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
 
     private static String successPage(String heading, String message) {
         return """

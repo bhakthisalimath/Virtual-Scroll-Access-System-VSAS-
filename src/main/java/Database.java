@@ -141,6 +141,20 @@ public class Database {
         return null;
     }
 
+    public static String getName(String username) throws SQLException {
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(
+                "SELECT name FROM users WHERE username = ? LIMIT 1")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("name");
+                }
+            }
+        }
+        return "X";
+    }
+
     // Utility method to fetch titles only
     public static java.util.List<String> getAllScrollTitles() throws SQLException {
         java.util.ArrayList<String> list = new java.util.ArrayList<>();

@@ -87,6 +87,23 @@ public class Database {
                     }
                 }
             }
+
+            // Ensure avatar_id column exists (1..5; default 1)
+            try (PreparedStatement chk = c.prepareStatement("PRAGMA table_info(users)");
+                ResultSet cols = chk.executeQuery()) {
+                boolean hasAvatar = false;
+                while (cols.next()) {
+                    if ("avatar_id".equalsIgnoreCase(cols.getString("name"))) {
+                        hasAvatar = true;
+                        break;
+                    }
+                }
+                if (!hasAvatar) {
+                    try (Statement alter = c.createStatement()) {
+                        alter.executeUpdate("ALTER TABLE users ADD COLUMN avatar_id INTEGER NOT NULL DEFAULT 1");
+                    }
+                }
+            }
         } catch (SQLException e) {
             e.printStackTrace();
             throw new RuntimeException("DB init failed", e);
@@ -186,6 +203,32 @@ public class Database {
         }
         return null;
     }
+
+    public static int getAvatarId(String username) throws SQLException {
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(
+                "SELECT avatar_id FROM users WHERE username=? LIMIT 1")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int id = rs.getInt("avatar_id");
+                    if (id < 1 || id > 5) return 1; // clamp to valid range
+                    return id;
+                }
+            }
+        }
+        return 1;
+    }
+
+    public static void setAvatarId(String username, int id) throws SQLException {
+        if (id < 1 || id > 5) id = 1; // clamp for safety
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(
+                "UPDATE users SET avatar_id=? WHERE username=?")) {
+            ps.setInt(1, id);
+            ps.setString(2, username);
+            ps.executeUpdate();
+        }
 
     public static String getName(String username) throws SQLException {
         try (Connection c = get();

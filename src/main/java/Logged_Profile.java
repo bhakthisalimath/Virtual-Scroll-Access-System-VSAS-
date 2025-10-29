@@ -204,29 +204,28 @@ public class Logged_Profile {
                         </div>
                         <div class="field">
                           <label for="fullName">Full Name</label>
-                          <!-- Move hyphen to end of the class to avoid needing a backslash escape in a Java text block -->
-                          <input id="fullName" name="fullName" type="text" value="%s" required minlength="2" maxlength="100" pattern="[A-Za-z][A-Za-z '.-]{1,99}" autocomplete="name">
+                          <input id="fullName" name="fullName" type="text" value="%s" required>
                         </div>
                       </div>
                       <div class="grid">
                         <div class="field">
                           <label for="email">Email</label>
-                          <input id="email" name="email" type="email" value="%s" required maxlength="255" autocomplete="email">
+                          <input id="email" name="email" type="email" value="%s" required>
                         </div>
                         <div class="field">
                           <label for="phone">Phone</label>
-                          <input id="phone" name="phone" type="tel" value="%s" required pattern="[0-9]{10}" maxlength="10" inputmode="numeric" autocomplete="tel" title="Enter exactly 10 digits.">
+                          <input id="phone" name="phone" type="tel" value="%s" required>
                         </div>
                       </div>
                       <div class="grid">
                         <div class="field">
                           <label for="newPassword">New Password</label>
-                          <input id="newPassword" name="newPassword" type="password" placeholder="Leave blank to keep current password" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" autocomplete="new-password">
-                          <div class="note">Minimum 8 characters, with at least one letter and one number. Leave blank to keep your existing password.</div>
+                          <input id="newPassword" name="newPassword" type="password" placeholder="Leave blank to keep current password">
+                          <div class="note">Minimum 8 characters. Leave blank to keep your existing password.</div>
                         </div>
                         <div class="field">
                           <label for="confirmPassword">Confirm New Password</label>
-                          <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Re-enter new password" autocomplete="new-password">
+                          <input id="confirmPassword" name="confirmPassword" type="password" placeholder="Re-enter new password">
                         </div>
                       </div>
                       <div class="actions">

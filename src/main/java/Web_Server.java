@@ -10,6 +10,8 @@ import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -77,6 +79,17 @@ public class Web_Server {
                 query = qIndex + 1 < target.length() ? target.substring(qIndex + 1) : "";
             }
 
+            // Serve files from /static/<name>
+            if ("GET".equalsIgnoreCase(method) && path.startsWith("/static/")) {
+                serveStatic(out, clientSocket, path);
+                return;
+            }
+
+            if ("GET".equalsIgnoreCase(method) && path.startsWith("/avatar")) {
+                serveAvatar(out, clientSocket, query, headers);
+                return;
+            }
+
             String currentUser = getCookieValue(headers, COOKIE_NAME);
 
             List<String> extraHeaders = new ArrayList<>();
@@ -104,7 +117,13 @@ public class Web_Server {
             if ("admin".equalsIgnoreCase(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
-            return Logged_Dashboard.dashboardPage();
+            try {
+                String fullName = Database.getName(currentUser);
+                return Logged_Dashboard.dashboardPage(fullName);
+            } catch (SQLException e) {
+                e.printStackTrace();
+                return Logged_Dashboard.dashboardPage("X");
+            }
         }
 
         if ("GET".equals(verb) && "/login".equals(path)) {
@@ -130,15 +149,49 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/guest-scrolls".equals(path)) {
-            List<String> titles;
+            List<String> anchors;
             try {
-                titles = Database.getAllScrollTitles();
+                List<Database.ScrollSummary> rows = Database.listAllScrollSummaries();
+                anchors = new ArrayList<>();
+                for (Database.ScrollSummary row : rows) {
+                    String t = row.title() == null ? "(untitled)" : row.title();
+                    String safeTitle = escapeHtml(t);
+                    String href = "/scroll/" + row.id() + "/preview";
+                    anchors.add(
+                        "<div class=\"scroll-row\">" +
+                        "<span class=\"scroll-title\">" + safeTitle + "</span>" +
+                        "<a class=\"preview-link btn\" href=\"" + href + "\">Preview</a>" +
+                        "</div>"
+                    );
+
+                }
             } catch (SQLException e) {
                 e.printStackTrace();
-                titles = Collections.emptyList();
+                anchors = Collections.emptyList();
             }
-            return Guest_ViewAllScrolls.page(titles);
+            return Guest_ViewAllScrolls.pageWithAnchors(anchors);
         }
+
+        // /scroll/{id}/preview
+        if ("GET".equals(verb) && path.startsWith("/scroll/") && path.endsWith("/preview")) {
+            Integer id = parseScrollId(path, "/preview");
+            if (id == null) {
+                return errorPage("Not found", "The requested scroll does not exist.");
+            }
+            Database.ScrollDetails details = null;
+            try {
+                details = Database.findScrollById(id);
+            } catch (SQLException e) {
+                e.printStackTrace();
+            }
+            if (details == null) {
+                return errorPage("Not found", "The requested scroll does not exist.");
+            }
+
+            byte[] pdfBytes = loadScrollPdfBytes(id, details.title());
+            return Guest_ScrollPreview.page(details.title(), details.uploaderName(), details.createdAt(), pdfBytes);
+        }
+
 
         if ("GET".equals(verb) && "/browse".equals(path)) {
             return Guest_Dashboard.guestPage();
@@ -151,7 +204,13 @@ public class Web_Server {
             if ("admin".equalsIgnoreCase(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
-            return Logged_Dashboard.dashboardPage();
+            try {
+                String fullName = Database.getName(currentUser);
+                return Logged_Dashboard.dashboardPage(fullName);
+            } catch (SQLException e) {
+                e.printStackTrace();
+                return Logged_Dashboard.dashboardPage("X");
+            }
         }
 
         if ("GET".equals(verb) && "/admin-dashboard".equals(path)) {
@@ -178,16 +237,10 @@ public class Web_Server {
         }
 
         if ("/admin-profile".equals(path)) {
-            if (currentUser == null || currentUser.isBlank()) {
-                return Login_Page.html("Please log in as an administrator to manage this profile.");
-            }
-            if (!"admin".equalsIgnoreCase(currentUser)) {
-                return Login_Page.html("Please log in as an administrator to manage this profile.");
-            }
             if ("GET".equals(verb)) {
-                return renderProfilePage(currentUser, null, null);
+                return renderAdminProfilePage(currentUser, null, null);
             } else if ("POST".equals(verb)) {
-                return handleProfileUpdate(body, currentUser);
+                return handleAdminProfileUpdate(body, currentUser);
             }
         }
 
@@ -230,7 +283,8 @@ public class Web_Server {
                 if ("admin".equalsIgnoreCase(username)) {
                     return Admin_Dashboard.adminPage();
                 }
-                return Logged_Dashboard.dashboardPage();
+                String fullName = Database.getName(username);
+                return Logged_Dashboard.dashboardPage(fullName);
             }
             return Login_Page.html("Invalid username or password");
         } catch (SQLException e) {
@@ -297,6 +351,29 @@ public class Web_Server {
         }
     }
 
+    private static String renderAdminProfilePage(String currentUser, String success, String error) {
+        return renderAdminProfilePage(currentUser, success, error, null);
+    }
+
+    private static String renderAdminProfilePage(String currentUser, String success, String error, Database.UserProfile override) {
+        if (currentUser == null || currentUser.isBlank()) {
+            return Login_Page.html("Please log in to view your admin profile.");
+        }
+        if (!"admin".equalsIgnoreCase(currentUser)) {
+            return Login_Page.html("Access denied: admin profile is only available to admin users.");
+        }
+        try {
+            Database.UserProfile profile = override != null ? override : Database.getUserProfile(currentUser);
+            if (profile == null) {
+                return Login_Page.html("Please log in to view your admin profile.");
+            }
+            return Admin_Profile.profilePage(profile, success, error);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Login_Page.html("Database error while loading the admin profile.");
+        }
+    }
+
     private static String handleProfileUpdate(String body, String currentUser) {
         if (currentUser == null || currentUser.isBlank()) {
             return Login_Page.html("Please log in to update your profile.");
@@ -308,6 +385,13 @@ public class Web_Server {
         String phoneInput = form.getOrDefault("phone", "").trim();
         String newPassword = form.getOrDefault("newPassword", "").trim();
         String confirmPassword = form.getOrDefault("confirmPassword", "").trim();
+
+        String avatarIdStr = form.getOrDefault("avatarId", "").trim();
+        Integer avatarId = null;
+        try {
+            int parsed = Integer.parseInt(avatarIdStr);
+            if (parsed >= 1 && parsed <= 5) avatarId = parsed;
+        } catch (NumberFormatException ignore) {}
 
         Database.UserProfile currentProfile;
         try {
@@ -373,10 +457,14 @@ public class Web_Server {
             }
         }
 
-        String passwordHash = changePassword ? Password.hash(newPassword) : null;
+        
 
         try {
+            String passwordHash = changePassword ? Password.hash(newPassword) : null;
             Database.updateUserProfile(currentProfile.id(), normalizedEmail, normalizedPhone, normalizedFullName, passwordHash);
+            if (avatarId != null) {
+                Database.setAvatarId(currentUser, avatarId.intValue());
+            }
 
             Database.UserProfile updated = Database.getUserProfile(currentUser);
             return renderProfilePage(currentUser, "Profile updated successfully.", null, updated);
@@ -388,6 +476,213 @@ public class Web_Server {
             e.printStackTrace();
             return renderProfilePage(currentUser, null, "Database error while updating your profile.", draftProfile);
         }
+    }
+
+    private static String handleAdminProfileUpdate(String body, String currentUser) {
+        if (currentUser == null || currentUser.isBlank()) {
+            return Login_Page.html("Please log in to update your admin profile.");
+        }
+        if (!"admin".equalsIgnoreCase(currentUser)) {
+            return Login_Page.html("Access denied: only admins can update the admin profile.");
+        }
+
+        Map<String, String> form = parseFormEncoded(body);
+        String fullNameInput = form.getOrDefault("fullName", "").trim();
+        String emailInput = form.getOrDefault("email", "").trim();
+        String phoneInput = form.getOrDefault("phone", "").trim();
+        String newPassword = form.getOrDefault("newPassword", "").trim();
+        String confirmPassword = form.getOrDefault("confirmPassword", "").trim();
+
+        String avatarIdStr = form.getOrDefault("avatarId", "").trim();
+        Integer avatarId = null;
+        try {
+            int parsed = Integer.parseInt(avatarIdStr);
+            if (parsed >= 1 && parsed <= 5) avatarId = parsed;
+        } catch (NumberFormatException ignore) {}
+
+        Database.UserProfile currentProfile;
+        try {
+            currentProfile = Database.getUserProfile(currentUser);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Login_Page.html("Database error while loading your profile.");
+        }
+        if (currentProfile == null) {
+            return Login_Page.html("Please log in again to continue.");
+        }
+
+        String normalizedFullName = (fullNameInput.isEmpty() ? currentProfile.name() : fullNameInput)
+            .replaceAll("\\s{2,}", " ")
+            .trim();
+        String normalizedEmail = emailInput.isEmpty() ? currentProfile.email() : emailInput;
+        String rawPhone = phoneInput.isEmpty() ? currentProfile.phone() : phoneInput;
+        String normalizedPhone = rawPhone.replaceAll("\\D", "");
+
+        Database.UserProfile draftProfile = new Database.UserProfile(
+            currentProfile.id(),
+            currentProfile.username(),
+            normalizedEmail,
+            normalizedPhone,
+            normalizedFullName
+        );
+
+        if (normalizedFullName.isBlank() || normalizedEmail.isBlank() || normalizedPhone.isBlank()) {
+            return renderAdminProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
+        }
+
+        if (normalizedFullName.length() < 2 || normalizedFullName.length() > 100) {
+            return renderAdminProfilePage(currentUser, null, "Full name must be between 2 and 100 characters.", draftProfile);
+        }
+        if (!NAME_PATTERN.matcher(normalizedFullName).matches()) {
+            return renderAdminProfilePage(currentUser, null, "Full name may only include letters, spaces, apostrophes, periods, or hyphens.", draftProfile);
+        }
+
+        if (normalizedEmail.length() > 255) {
+            return renderAdminProfilePage(currentUser, null, "Email address is too long.", draftProfile);
+        }
+        if (!EMAIL_PATTERN.matcher(normalizedEmail).matches()) {
+            return renderAdminProfilePage(currentUser, null, "Please enter a valid email address.", draftProfile);
+        }
+
+        if (!PHONE_PATTERN.matcher(normalizedPhone).matches()) {
+            return renderAdminProfilePage(currentUser, null, "Phone number must contain exactly 10 digits.", draftProfile);
+        }
+
+        boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
+        if (changePassword) {
+            if (newPassword.length() < 8) {
+                return renderAdminProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
+            }
+            if (!PASSWORD_COMPLEXITY_PATTERN.matcher(newPassword).matches()) {
+                return renderAdminProfilePage(currentUser, null, "Password must include at least one letter and one number.", draftProfile);
+            }
+            if (newPassword.contains(" ")) {
+                return renderAdminProfilePage(currentUser, null, "Password cannot contain spaces.", draftProfile);
+            }
+            if (!newPassword.equals(confirmPassword)) {
+                return renderAdminProfilePage(currentUser, null, "Password confirmation does not match.", draftProfile);
+            }
+        }
+
+        try {
+            String passwordHash = changePassword ? Password.hash(newPassword) : null;
+            Database.updateUserProfile(currentProfile.id(), normalizedEmail, normalizedPhone, normalizedFullName, passwordHash);
+            if (avatarId != null) {
+                Database.setAvatarId(currentUser, avatarId.intValue());
+            }
+
+            Database.UserProfile updated = Database.getUserProfile(currentUser);
+            return renderAdminProfilePage(currentUser, "Admin profile updated successfully.", null, updated);
+        } catch (SQLException e) {
+            String msg = e.getMessage();
+            if (msg != null && msg.toLowerCase(Locale.ROOT).contains("unique")) {
+                return renderAdminProfilePage(currentUser, null, "That email is already associated with another account.", draftProfile);
+            }
+            e.printStackTrace();
+            return renderAdminProfilePage(currentUser, null, "Database error while updating the admin profile.", draftProfile);
+        }
+    }
+    private static void serveStatic(PrintWriter out, Socket client, String path) {
+        try {
+            // prevent path traversal: only allow simple filenames under /static
+            String name = path.substring("/static/".length());
+            int slash = name.indexOf('/');
+            if (slash >= 0) name = name.substring(0, slash);
+            if (name.isBlank()) name = "1.png";
+            File f = new File("static", name);
+            if (!f.exists() || !f.isFile()) {
+                String notFound = "Not Found";
+                out.print("HTTP/1.1 404 Not Found\r\n");
+                out.print("Content-Type: text/plain; charset=UTF-8\r\n");
+                out.print("Content-Length: " + notFound.getBytes(StandardCharsets.UTF_8).length + "\r\n");
+                out.print("Connection: close\r\n\r\n");
+                out.print(notFound);
+                out.flush();
+                return;
+            }
+            byte[] bytes = Files.readAllBytes(f.toPath());
+            String ctype = contentTypeFor(name);
+            out.print("HTTP/1.1 200 OK\r\n");
+            out.print("Content-Type: " + ctype + "\r\n");
+            out.print("Content-Length: " + bytes.length + "\r\n");
+            out.print("Cache-Control: public, max-age=86400\r\n");
+            out.print("Connection: close\r\n\r\n");
+            out.flush();
+            client.getOutputStream().write(bytes);
+            client.getOutputStream().flush();
+        } catch (IOException e) {
+            String msg = "Static file error";
+            out.print("HTTP/1.1 500 Internal Server Error\r\n");
+            out.print("Content-Type: text/plain; charset=UTF-8\r\n");
+            out.print("Content-Length: " + msg.getBytes(StandardCharsets.UTF_8).length + "\r\n");
+            out.print("Connection: close\r\n\r\n");
+            out.print(msg);
+            out.flush();
+        }
+    }
+
+    private static void serveAvatar(PrintWriter out, Socket client, String query, Map<String, String> headers) {
+        try {
+            int avatarId = 1;
+            String usernameQ = null;
+            String idQ = null;
+            if (query != null && !query.isEmpty()) {
+                Map<String, String> q = parseFormEncoded(query);
+                usernameQ = q.get("user");
+                idQ = q.get("id");
+            }
+            if (usernameQ != null && !usernameQ.isBlank()) {
+                try {
+                    avatarId = Database.getAvatarId(usernameQ);
+                } catch (SQLException ignore) { avatarId = 1; }
+            } else if (idQ != null && !idQ.isBlank()) {
+                try { avatarId = Integer.parseInt(idQ); } catch (NumberFormatException ignore) { avatarId = 1; }
+            }
+            // Fallback to cookie if user is missing or blank
+            if ((usernameQ == null || usernameQ.isBlank()) && headers != null) {
+                String cookieUser = getCookieValue(headers, COOKIE_NAME);
+                if (cookieUser != null && !cookieUser.isBlank()) {
+                    try {
+                        avatarId = Database.getAvatarId(cookieUser);
+                    } catch (SQLException ignore) { avatarId = 1; }
+                }
+            }
+            if (avatarId < 1 || avatarId > 5) avatarId = 1;
+
+            File f = new File("static", avatarId + ".png");
+            if (!f.exists() || !f.isFile()) {
+                f = new File("static", "1.png");
+            }
+
+            byte[] bytes = Files.readAllBytes(f.toPath());
+            out.print("HTTP/1.1 200 OK\r\n");
+            out.print("Content-Type: image/png\r\n");
+            // No cache so changes show immediately
+            out.print("Cache-Control: no-store, no-cache, must-revalidate, max-age=0\r\n");
+            out.print("Pragma: no-cache\r\n");
+            out.print("Content-Length: " + bytes.length + "\r\n");
+            out.print("Connection: close\r\n\r\n");
+            out.flush();
+            client.getOutputStream().write(bytes);
+            client.getOutputStream().flush();
+        } catch (IOException e) {
+            String msg = "Avatar load error";
+            out.print("HTTP/1.1 500 Internal Server Error\r\n");
+            out.print("Content-Type: text/plain; charset=UTF-8\r\n");
+            out.print("Content-Length: " + msg.getBytes(StandardCharsets.UTF_8).length + "\r\n");
+            out.print("Connection: close\r\n\r\n");
+            out.print(msg);
+            out.flush();
+        }
+    }
+
+    private static String contentTypeFor(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        return "application/octet-stream";
     }
 
     private static String handleUpload(String body, String currentUser) {
@@ -603,6 +898,85 @@ public class Web_Server {
             .replace(">", "&gt;")
             .replace("\"", "&quot;");
     }
+
+    private static Integer parseScrollId(String path, String suffix) {
+    // path like /scroll/123/preview ; strip suffix and parse middle segment
+    try {
+        String trimmed = path.substring(0, path.length() - suffix.length());
+        String[] parts = trimmed.split("/");
+        String idPart = parts[parts.length - 1];
+        return Integer.parseInt(idPart);
+    } catch (Exception e) {
+        return null;
+    }
+}
+
+    private static byte[] loadScrollPdfBytes(int scrollId, String title) {
+        Path p = findPdfPath(scrollId, title);
+        if (p == null) return null;
+        try {
+            byte[] bytes = java.nio.file.Files.readAllBytes(p);
+            // guard: very small files likely not valid pdf
+            if (bytes.length < 32) return null;
+            return bytes;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Path findPdfPath(int scrollId, String title) {
+        try {
+            java.nio.file.Path uploads = java.nio.file.Path.of("uploads");
+            if (!java.nio.file.Files.isDirectory(uploads)) return null;
+
+            String base = sanitizeTitleForFilename(title == null ? "" : title);
+            // Try exact common patterns, in priority order
+            java.util.List<java.nio.file.Path> candidates = new java.util.ArrayList<>();
+            candidates.add(uploads.resolve(scrollId + "_" + base + ".pdf"));
+            candidates.add(uploads.resolve(base + ".pdf"));
+
+            for (java.nio.file.Path c : candidates) {
+                if (java.nio.file.Files.exists(c)) return c;
+            }
+
+            // Fallback 1: any file starting with "<id>_"
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, scrollId + "_*.pdf")) {
+                for (java.nio.file.Path p : ds) return p;
+            }
+
+            // Fallback 2: any file containing the id anywhere
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, "*" + scrollId + "*.pdf")) {
+                for (java.nio.file.Path p : ds) return p;
+            }
+
+            // Fallback 3: any file starting with sanitized title
+            if (!base.isBlank()) {
+                try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                            java.nio.file.Files.newDirectoryStream(uploads, base + "*.pdf")) {
+                    for (java.nio.file.Path p : ds) return p;
+                }
+            }
+
+            // Last resort: if there's exactly one PDF in uploads, use it.
+            java.nio.file.Path single = null;
+            int count = 0;
+            try (java.nio.file.DirectoryStream<java.nio.file.Path> ds =
+                        java.nio.file.Files.newDirectoryStream(uploads, "*.pdf")) {
+                for (java.nio.file.Path p : ds) {
+                    single = p;
+                    count++;
+                    if (count > 1) break;
+                }
+            }
+            return (count == 1) ? single : null;
+
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
 
     private static String successPage(String heading, String message) {
         return """

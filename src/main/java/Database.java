@@ -10,6 +10,9 @@ public class Database {
     private static final String URL = "jdbc:sqlite:vsas.db";
 
     public record UserProfile(int id, String username, String email, String phone, String name) {}
+    public record ScrollSummary(int id, String title) {}
+    public record ScrollDetails(int id, String title, String uploaderName, String createdAt) {}
+
 
     public static Connection get() throws SQLException {
         return DriverManager.getConnection(URL);
@@ -84,10 +87,70 @@ public class Database {
                     }
                 }
             }
+
+            // Ensure avatar_id column exists (1..5; default 1)
+            try (PreparedStatement chk = c.prepareStatement("PRAGMA table_info(users)");
+                ResultSet cols = chk.executeQuery()) {
+                boolean hasAvatar = false;
+                while (cols.next()) {
+                    if ("avatar_id".equalsIgnoreCase(cols.getString("name"))) {
+                        hasAvatar = true;
+                        break;
+                    }
+                }
+                if (!hasAvatar) {
+                    try (Statement alter = c.createStatement()) {
+                        alter.executeUpdate("ALTER TABLE users ADD COLUMN avatar_id INTEGER NOT NULL DEFAULT 1");
+                    }
+                }
+            }
         } catch (SQLException e) {
             e.printStackTrace();
             throw new RuntimeException("DB init failed", e);
         }
+    }
+
+    public static java.util.List<ScrollSummary> listAllScrollSummaries() throws SQLException {
+        java.util.ArrayList<ScrollSummary> list = new java.util.ArrayList<>();
+        String sql = """
+            SELECT s.id, s.title
+            FROM scrolls s
+            ORDER BY s.created_at DESC, s.id DESC
+        """;
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql);
+            ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new ScrollSummary(rs.getInt("id"), rs.getString("title")));
+            }
+        }
+        return list;
+    }
+
+    public static ScrollDetails findScrollById(int id) throws SQLException {
+        String sql = """
+            SELECT s.id, s.title, s.created_at,
+                COALESCE(u.name, 'Anonymous') AS uploader_name
+            FROM scrolls s
+            LEFT JOIN users u ON u.id = s.uploader_id
+            WHERE s.id = ?
+            LIMIT 1
+        """;
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new ScrollDetails(
+                        rs.getInt("id"),
+                        rs.getString("title"),
+                        rs.getString("uploader_name"),
+                        rs.getString("created_at")
+                    );
+                }
+            }
+        }
+        return null; 
     }
 
     // Minimal register (expects already-hashed password)
@@ -141,14 +204,55 @@ public class Database {
         return null;
     }
 
+    public static int getAvatarId(String username) throws SQLException {
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(
+                "SELECT avatar_id FROM users WHERE username=? LIMIT 1")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int id = rs.getInt("avatar_id");
+                    if (id < 1 || id > 5) return 1; // clamp to valid range
+                    return id;
+                }
+            }
+        }
+        return 1;
+    }
+
+    public static void setAvatarId(String username, int id) throws SQLException {
+        if (id < 1 || id > 5) id = 1; // clamp for safety
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(
+                "UPDATE users SET avatar_id=? WHERE username=?")) {
+            ps.setInt(1, id);
+            ps.setString(2, username);
+            ps.executeUpdate();
+        }
+    }
+
+    public static String getName(String username) throws SQLException {
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(
+                "SELECT name FROM users WHERE username = ? LIMIT 1")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("name");
+                }
+            }
+        }
+        return "X";
+    }
+
     // Utility method to fetch titles only
     public static java.util.List<String> getAllScrollTitles() throws SQLException {
         java.util.ArrayList<String> list = new java.util.ArrayList<>();
         boolean hasTitle = hasColumn("scrolls", "title");
 
         String sql = hasTitle
-                ? "SELECT title AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC"
-                : "SELECT name  AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC";
+                ? "SELECT title AS t FROM scrolls ORDER BY created_at DESC, id DESC"
+                : "SELECT name  AS t FROM scrolls ORDER BY created_at DESC, id DESC";
 
         try (Connection c = get();
             PreparedStatement ps = c.prepareStatement(sql);

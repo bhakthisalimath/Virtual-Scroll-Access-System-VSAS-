@@ -1,5 +1,5 @@
 public class Logged_Dashboard {
-    public static String dashboardPage() {
+    public static String dashboardPage(String name) {
         return """
                 <!doctype html>
                 <html lang="en">
@@ -16,6 +16,7 @@ public class Logged_Dashboard {
                       background: white;
                     }
                     .container {
+                      position: relative;
                       max-width: 1200px;
                       margin: 0 auto;
                       background: white;
@@ -91,7 +92,7 @@ public class Logged_Dashboard {
                       width: 60px;
                       height: 60px;
                       background: linear-gradient(135deg, #667eea, #764ba2);
-                      border-radius: 50%;
+                      border-radius: 50%%;
                       display: flex;
                       align-items: center;
                       justify-content: center;
@@ -110,14 +111,32 @@ public class Logged_Dashboard {
                       font-size: 0.9rem;
                       line-height: 1.5;
                     }
+                    .avatar-spot {
+                      position: absolute;
+                      top: 16px;
+                      right: 20px;
+                      display: flex;
+                      align-items: center;
+                      gap: 10px;
+                    }
+                    .avatar-spot img {
+                      width: 40px;
+                      height: 40px;
+                      border-radius: 50%%;
+                      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+                      display: block;
+                    }
                   </style>
                 </head>
                 <body>
                   <div class="container">
+                    <div class="avatar-spot">
+                      <img id="avatarImg" src="/static/1.png" alt="Profile">
+                    </div>
                     <a href="/logout" class="logout-btn">Logout</a>
                     <h1>User Dashboard</h1>
                     <div class="content">
-                      <p>Welcome! Choose an option below to get started.</p>
+                      <p>Welcome %s! Choose an option below to get started.</p>
                     </div>
                     
                     <div class="feature-grid">
@@ -140,8 +159,16 @@ public class Logged_Dashboard {
                       </a>
                     </div>
                   </div>
+               <script>
+                (function(){
+                  var img = document.getElementById('avatarImg');
+                  if (img) {
+                    img.src = '/avatar?_=' + Date.now(); // cache-bust
+                  }
+                })();
+              </script>
                 </body>
                 </html>
-                """;
+                """.formatted(name);
     }
 }

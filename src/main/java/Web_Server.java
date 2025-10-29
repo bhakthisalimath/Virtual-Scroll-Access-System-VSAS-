@@ -99,7 +99,13 @@ public class Web_Server {
             if ("admin".equalsIgnoreCase(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
-            return Logged_Dashboard.dashboardPage();
+            try {
+                String fullName = Database.getName(currentUser);
+                return Logged_Dashboard.dashboardPage(fullName);
+            } catch (SQLException e) {
+                e.printStackTrace();
+                return Logged_Dashboard.dashboardPage("X");
+            }
         }
 
         if ("GET".equals(verb) && "/login".equals(path)) {
@@ -146,7 +152,13 @@ public class Web_Server {
             if ("admin".equalsIgnoreCase(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
-            return Logged_Dashboard.dashboardPage();
+            try {
+                String fullName = Database.getName(currentUser);
+                return Logged_Dashboard.dashboardPage(fullName);
+            } catch (SQLException e) {
+                e.printStackTrace();
+                return Logged_Dashboard.dashboardPage("X");
+            }
         }
 
         if ("GET".equals(verb) && "/admin-dashboard".equals(path)) {
@@ -215,7 +227,8 @@ public class Web_Server {
                 if ("admin".equalsIgnoreCase(username)) {
                     return Admin_Dashboard.adminPage();
                 }
-                return Logged_Dashboard.dashboardPage();
+                String fullName = Database.getName(username);
+                return Logged_Dashboard.dashboardPage(fullName);
             }
             return Login_Page.html("Invalid username or password");
         } catch (SQLException e) {

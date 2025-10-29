@@ -2,6 +2,7 @@ import java.util.List;
 
 public class Guest_ViewAllScrolls {
 
+    // Basic list page (titles only)
     public static String page(List<String> titles) {
         StringBuilder items = new StringBuilder();
         if (titles == null || titles.isEmpty()) {
@@ -15,72 +16,18 @@ public class Guest_ViewAllScrolls {
             }
         }
 
-        return """
-            <!doctype html>
-            <html lang="en">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-              <title>All Scrolls</title>
-              <style>
-                *, *::before, *::after { box-sizing: border-box; }
-                body {
-                  font-family: 'Segoe UI', Arial, sans-serif;
-                  margin: 0;
-                  padding: 2rem 1.5rem;
-                  min-height: 100vh;
-                  background: #fff;
-                }
-                .container { max-width: 820px; margin: 0 auto; }
-                .header {
-                  display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom: 1.5rem;
-                }
-                .title { margin: 0; font-size: 1.5rem; color: #111827; }
-                .sub   { margin: .25rem 0 0; color: #6b7280; }
-                .back, .login {
-                  display:inline-block; text-decoration:none; border-radius:12px; padding:10px 16px; font-weight:600;
-                  border: 1px solid #e5e7eb; color:#374151; background:#fff;
-                }
-                .back:hover, .login:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(0,0,0,.06); }
-                .card {
-                  border:1px solid #e5e7eb; border-radius:14px; padding:1.25rem;
-                  box-shadow: 0 20px 45px -20px rgba(0,0,0,.10), 0 10px 30px -25px rgba(0,0,0,.06);
-                }
-                ul.titles { list-style: none; margin: 0; padding: 0; }
-                .title-item {
-                  padding: 12px 14px; margin: 8px 0; border-radius: 10px; border: 1px solid #e5e7eb;
-                  background:#fff; color:#111827; font-weight: 600;
-                }
-                .title-item:hover { background:#f9fafb; }
-                .empty { padding: 14px; color:#6b7280; background:#f9fafb; border:1px dashed #e5e7eb; border-radius:10px;}
-                .top-actions { display:flex; gap:.5rem; }
-              </style>
-            </head>
-            <body>
-              <div class="container">
-                <div class="header">
-                  <div>
-                    <h1 class="title">All Scrolls</h1>
-                    <p class="sub">View-only list of titles (guest access)</p>
-                  </div>
-                  <div class="top-actions">
-                    <a class="back" href="/guest">← Guest dashboard</a>
-                    <a class="login" href="/">Login</a>
-                  </div>
-                </div>
-
-                <section class="card">
-                  <ul class="titles">
-                    %s
-                  </ul>
-                </section>
-              </div>
-            </body>
-            </html>
-        """.formatted(items.toString());
+        return baseHtml("""
+            <section class="card">
+              <ul class="titles">
+                %s
+              </ul>
+            </section>
+        """.formatted(items.toString()), "All Scrolls", "View-only list of titles (guest access)", false,
+        "", "", "", "");
     }
 
-    public static String pageWithAnchors(java.util.List<String> anchors) {
+    // Anchors list (already-escaped anchors)
+    public static String pageWithAnchors(List<String> anchors) {
         StringBuilder items = new StringBuilder();
         if (anchors == null || anchors.isEmpty()) {
             items.append("""
@@ -88,71 +35,211 @@ public class Guest_ViewAllScrolls {
             """);
         } else {
             for (String a : anchors) {
-                // anchors already escaped/constructed; do not escape again
                 items.append("<li class=\"title-item\">" + a + "</li>\n");
             }
         }
 
-        return """
-                <!doctype html>
-                <html lang="en">
-                <head>
-                  <meta charset="utf-8">
-                  <meta name="viewport" content="width=device-width, initial-scale=1">
-                  <title>Browse Scrolls</title>
-                  <style>
-                    body { font-family: 'Segoe UI', Arial, sans-serif; margin:0; background:#f6f8fb; }
-                    header { padding:16px 24px; background:#0d1b2a; color:#fff; }
-                    .wrap { padding:24px; max-width:960px; margin:0 auto; }
-                    .card { background:#fff; border-radius:12px; box-shadow:0 6px 16px rgba(0,0,0,0.08); padding:20px; }
-                    ul.titles { list-style:none; padding:0; margin:0; }
-                    li.title-item { padding:12px 8px; border-bottom:1px solid #eef2f7; }
-                    li.title-item:last-child { border-bottom:none; }
-                    a.preview-link { text-decoration:none; }
-                    a.preview-link:hover { text-decoration:underline; }
-                    .empty { color:#6b7280; padding:16px; }
-                    
-                                        .scroll-row {
-                      display: flex;
-                      justify-content: space-between;
-                      align-items: center;
-                      padding: 12px 8px;
-                      border-bottom: 1px solid #eef2f7;
-                    }
-                    .scroll-title {
-                      font-weight: 500;
-                      color: #0f172a;
-                    }
-                    .btn {
-                      background: #1d4ed8;
-                      color: #fff;
-                      padding: 6px 14px;
-                      border-radius: 6px;
-                      font-size: 14px;
-                      text-decoration: none;
-                      transition: background 0.2s ease-in-out;
-                    }
-                    .btn:hover {
-                      background: #2563eb;
-                    }
-
-                  </style>
-                </head>
-                <body>
-                  <header><h1>All Scrolls</h1></header>
-                  <div class="wrap">
-                    <section class="card">
-                      <ul class="titles">
-                        %s
-                      </ul>
-                    </section>
-                  </div>
-                </body>
-                </html>
-            """.formatted(items.toString());
+        return baseHtml("""
+            <section class="card">
+              <ul class="titles">
+                %s
+              </ul>
+            </section>
+        """.formatted(items.toString()), "All Scrolls", "Guest view • Browse all scrolls", false,
+        "", "", "", "");
     }
-    
+
+    // Filtered grid (anchors contain full <a class="card">...</a>)
+    public static String pageWithFilters(String uploaderId, String scrollId, String name, String uploadDate,
+                                         List<String> anchors) {
+
+        String uploaderIdSafe = escape(uploaderId == null ? "" : uploaderId);
+        String scrollIdSafe   = escape(scrollId == null ? "" : scrollId);
+        String nameSafe       = escape(name == null ? "" : name);
+        String dateSafe       = escape(uploadDate == null ? "" : uploadDate);
+
+        StringBuilder grid = new StringBuilder();
+        if (anchors == null || anchors.isEmpty()) {
+            grid.append("""
+                <div class="empty">No scrolls match your filters.</div>
+            """);
+        } else {
+            for (String a : anchors) grid.append(a);
+        }
+
+        String toolbar = """
+          <form class="toolbar" method="GET" action="/guest-scrolls">
+            <div class="field">
+              <label for="uploaderId">Uploader ID</label>
+              <input id="uploaderId" name="uploaderId" type="text" value="%s" placeholder="e.g., 2"/>
+            </div>
+            <div class="field">
+              <label for="scrollId">Scroll ID</label>
+              <input id="scrollId" name="scrollId" type="text" value="%s" placeholder="e.g., 125"/>
+            </div>
+            <div class="field">
+              <label for="name">Name (contains)</label>
+              <input id="name" name="name" type="text" value="%s" placeholder="e.g., SOFT2412-W2-Lecture"/>
+            </div>
+            <div class="field">
+              <label for="uploadDate">Upload Date</label>
+              <input id="uploadDate" name="uploadDate" type="date" value="%s"/>
+            </div>
+            <div class="actions">
+              <button class="btn" type="submit">Filter</button>
+              <a class="reset" href="/guest-scrolls">Reset</a>
+            </div>
+          </form>
+        """.formatted(uploaderIdSafe, scrollIdSafe, nameSafe, dateSafe);
+
+        String content = """
+          %s
+          <section class="card">
+            <div class="grid">
+              %s
+            </div>
+          </section>
+        """.formatted(toolbar, grid.toString());
+
+        return baseHtml(content, "Browse & Filter Scrolls", "Guest view • Filter by uploader, scroll ID, name, date", true,
+                uploaderIdSafe, scrollIdSafe, nameSafe, dateSafe);
+    }
+
+    // ---------- Shared HTML shell styled like the dashboard ----------
+    private static String baseHtml(String innerContent, String title, String subtitle, boolean showBackToGuest,
+                                  String uploaderId, String scrollId, String name, String date) {
+        String tpl = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8"/>
+          <meta name="viewport" content="width=device-width, initial-scale=1"/>
+          <title>${TITLE}</title>
+          <style>
+            *, *::before, *::after { box-sizing: border-box; }
+            :root{
+              --bg: #f6f8fb;
+              --header: #0d1b2a;
+              --card: #ffffff;
+              --border: #e5e7eb;
+              --muted: #6b7280;
+              --text: #0f172a;
+              --btn: #1d4ed8;
+              --btn-hover: #2563eb;
+              --field-bg: #fff;
+              --field-border: #d1d5db;
+            }
+            body { margin:0; background:var(--bg); color:var(--text); font-family: 'Segoe UI', Arial, sans-serif; }
+            header { 
+              /* gradient to match guest dashboard */
+              background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 50%, #06b6d4 100%);
+              color: #fff; padding: 16px 24px; 
+            }
+            header .bar { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+            .brand { font-weight:700; font-size: 18px; letter-spacing: .3px; }
+            .wrap { padding: 24px; max-width: 1000px; margin: 0 auto; }
+
+            .heading { display:flex; align-items:flex-start; justify-content:space-between; gap: 12px; margin-bottom: 16px; }
+            .heading h1 { margin: 0; font-size: 22px; color: var(--text); }
+            .heading .sub { margin: 4px 0 0; color: var(--muted); }
+
+            .actions-top { display:flex; gap:8px; }
+            .btn-secondary {
+              display:inline-block; text-decoration:none; border-radius:10px; padding:10px 14px; font-weight:600;
+              border: 1px solid rgba(255,255,255,.2); color:#fff; background: transparent;
+            }
+            .btn-secondary:hover { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.3); }
+
+            .card {
+              background: var(--card); border:1px solid var(--border); border-radius: 14px; padding: 16px;
+              box-shadow: 0 12px 30px -18px rgba(0,0,0,.15);
+            }
+
+            /* Toolbar (filters) */
+            .toolbar {
+              display:flex; flex-wrap:wrap; gap:12px; align-items:end;
+              background: var(--card); border:1px solid var(--border); border-radius: 14px; padding: 12px 12px 10px;
+              margin-bottom: 16px;
+            }
+            .field { display:flex; flex-direction:column; gap:6px; min-width: 180px; }
+            .field label { font-size: 12px; color: var(--muted); }
+            .toolbar input {
+              height: 40px; border-radius: 10px; border:1px solid var(--field-border); background: var(--field-bg);
+              color: var(--text); padding: 0 12px; outline: none;
+            }
+            .toolbar input:focus { border-color: var(--btn); box-shadow: 0 0 0 3px rgba(29,78,216,.15); }
+            .toolbar input[type="date"] { padding-right: 8px; }
+            .actions { display:flex; gap: 8px; margin-left:auto; }
+            .btn {
+              background: var(--btn); color:#fff; border:none; border-radius: 10px; padding: 10px 16px;
+              font-weight:600; cursor:pointer;
+            }
+            .btn:hover { background: var(--btn-hover); }
+            .reset { align-self:center; color: var(--btn); text-decoration:none; font-weight:600; line-height:40px; }
+
+            /* Lists / Grid */
+            ul.titles { list-style:none; padding:0; margin:0; }
+            li.title-item { padding:12px 8px; border-bottom:1px solid #eef2f7; }
+            li.title-item:last-child { border-bottom:none; }
+            .empty {
+              color: var(--muted); background:#fafafa; border:1px dashed var(--border); border-radius:12px; padding: 14px; text-align:center;
+            }
+
+            .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap:16px; }
+            a.card {
+              display:block; text-decoration:none; color:inherit; background:var(--card); border:1px solid var(--border);
+              border-radius:14px; padding:14px; transition: box-shadow .2s, transform .2s, border-color .2s;
+            }
+            a.card:hover { border-color: #c7d2fe; box-shadow: 0 10px 30px -20px rgba(29,78,216,.45); transform: translateY(-1px); }
+            .card-title { font-weight:600; margin-bottom:6px; color: var(--text); }
+            .meta { display:flex; flex-direction:column; gap:2px; color:#64748b; font-size:13px; }
+
+            .page-top-actions { display:flex; gap:8px; }
+            .link-light {
+              display:inline-block; text-decoration:none; border-radius:10px; padding:10px 14px; font-weight:600;
+              border: 1px solid var(--border); color:#374151; background:#fff;
+            }
+            .link-light:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(0,0,0,.06); }
+          </style>
+        </head>
+        <body>
+          <header>
+            <div class="bar">
+              <div class="brand">VSAS</div>
+              <div class="actions-top">
+                <a class="btn-secondary" href="/">Login</a>
+              </div>
+            </div>
+          </header>
+
+          <div class="wrap">
+            <div class="heading">
+              <div>
+                <h1>${TITLE}</h1>
+                <div class="sub">${SUBTITLE}</div>
+              </div>
+              <div class="page-top-actions">
+                ${ACTIONS}
+              </div>
+            </div>
+
+            ${CONTENT}
+          </div>
+        </body>
+        </html>
+        """;
+
+        return tpl
+            .replace("${TITLE}", escape(title))
+            .replace("${SUBTITLE}", escape(subtitle))
+            .replace("${ACTIONS}", showBackToGuest ? "<a class=\\\"link-light\\\" href=\\\"/guest\\\">← Guest dashboard</a>" : "")
+            .replace("${CONTENT}", innerContent);
+    }
+
+
     private static String escape(String s) {
-        return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;");
+        if (s == null) return "";
+        return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")
+                .replace("\"","&quot;").replace("'","&#39;");
     }
 }

@@ -12,6 +12,7 @@ public class Database {
     public record UserProfile(int id, String username, String email, String phone, String name) {}
     public record ScrollSummary(int id, String title) {}
     public record ScrollDetails(int id, String title, String uploaderName, String createdAt) {}
+    public static record ScrollListRow(int id, String title, String uploaderName, String createdAt) {}
 
 
     public static Connection get() throws SQLException {
@@ -151,6 +152,74 @@ public class Database {
             }
         }
         return null; 
+    }
+
+    public static java.util.List<ScrollListRow> listFilteredScrolls(
+            String uploaderId, String scrollId, String name, String uploadDate
+    ) throws SQLException {
+
+        StringBuilder sql = new StringBuilder("""
+            SELECT s.id,
+                s.title,
+                COALESCE(u.name, 'Anonymous') AS uploader_name,
+                s.created_at
+            FROM scrolls s
+            LEFT JOIN users u ON u.id = s.uploader_id
+            WHERE 1=1
+        """);
+
+        java.util.ArrayList<Object> params = new java.util.ArrayList<>();
+
+        if (uploaderId != null && !uploaderId.isBlank()) {
+            try {
+                int uid = Integer.parseInt(uploaderId.trim());
+                sql.append(" AND u.id = ?");
+                params.add(uid); 
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        if (scrollId != null && !scrollId.isBlank()) {
+            try {
+                int sid = Integer.parseInt(scrollId.trim());
+                sql.append(" AND s.id = ?");
+                params.add(sid); 
+            } catch (NumberFormatException ignore) {
+            }
+        }
+        if (name != null && !name.isBlank()) {
+            sql.append(" AND LOWER(s.title) LIKE ?");
+            params.add("%" + name.toLowerCase() + "%");
+        }
+        if (uploadDate != null && !uploadDate.isBlank()) {
+            sql.append(" AND DATE(s.created_at) = DATE(?)");
+            params.add(uploadDate);
+        }
+
+        sql.append(" ORDER BY s.created_at DESC, s.id DESC");
+
+        java.util.ArrayList<ScrollListRow> list = new java.util.ArrayList<>();
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                Object p = params.get(i);
+                if (p instanceof Integer) {
+                    ps.setInt(i + 1, (Integer) p);
+                } else {
+                    ps.setString(i + 1, String.valueOf(p));
+                }
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new ScrollListRow(
+                        rs.getInt("id"),
+                        rs.getString("title"),
+                        rs.getString("uploader_name"),
+                        rs.getString("created_at")
+                    ));
+                }
+            }
+        }
+        return list;
     }
 
     // Minimal register (expects already-hashed password)

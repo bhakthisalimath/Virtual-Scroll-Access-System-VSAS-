@@ -147,8 +147,8 @@ public class Database {
         boolean hasTitle = hasColumn("scrolls", "title");
 
         String sql = hasTitle
-                ? "SELECT title AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC"
-                : "SELECT name  AS t FROM scrolls ORDER BY uploaded_at DESC, id DESC";
+                ? "SELECT title AS t FROM scrolls ORDER BY created_at DESC, id DESC"
+                : "SELECT name  AS t FROM scrolls ORDER BY created_at DESC, id DESC";
 
         try (Connection c = get();
             PreparedStatement ps = c.prepareStatement(sql);

@@ -18,10 +18,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 public class Web_Server {
     private static final int PORT = 8081;
     private static final String COOKIE_NAME = "auth_user";
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$");
+    private static final Pattern PHONE_PATTERN = Pattern.compile("^\\d{10}$");
+    private static final Pattern NAME_PATTERN = Pattern.compile("^[A-Za-z][A-Za-z\\s\\-'.]{1,99}$");
+    private static final Pattern PASSWORD_COMPLEXITY_PATTERN = Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d).+$");
 
     public static void main(String[] args) {
         try {
@@ -172,8 +177,18 @@ public class Web_Server {
             return Logged_MyScrolls.myScrollsPage();
         }
 
-        if ("GET".equals(verb) && "/admin-profile".equals(path)) {
-            return Admin_Profile.profilePage();
+        if ("/admin-profile".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in as an administrator to manage this profile.");
+            }
+            if (!"admin".equalsIgnoreCase(currentUser)) {
+                return Login_Page.html("Please log in as an administrator to manage this profile.");
+            }
+            if ("GET".equals(verb)) {
+                return renderProfilePage(currentUser, null, null);
+            } else if ("POST".equals(verb)) {
+                return handleProfileUpdate(body, currentUser);
+            }
         }
 
         if ("/my-profile".equals(path)) {
@@ -288,64 +303,90 @@ public class Web_Server {
         }
 
         Map<String, String> form = parseFormEncoded(body);
-        String fullName = form.getOrDefault("fullName", "").trim();
-        String email = form.getOrDefault("email", "").trim();
-        String phone = form.getOrDefault("phone", "").trim();
+        String fullNameInput = form.getOrDefault("fullName", "").trim();
+        String emailInput = form.getOrDefault("email", "").trim();
+        String phoneInput = form.getOrDefault("phone", "").trim();
         String newPassword = form.getOrDefault("newPassword", "").trim();
         String confirmPassword = form.getOrDefault("confirmPassword", "").trim();
 
+        Database.UserProfile currentProfile;
         try {
-            Database.UserProfile currentProfile = Database.getUserProfile(currentUser);
-            if (currentProfile == null) {
-                return Login_Page.html("Please log in again to continue.");
+            currentProfile = Database.getUserProfile(currentUser);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Login_Page.html("Database error while loading your profile.");
+        }
+        if (currentProfile == null) {
+            return Login_Page.html("Please log in again to continue.");
+        }
+
+        String normalizedFullName = (fullNameInput.isEmpty() ? currentProfile.name() : fullNameInput)
+            .replaceAll("\\s{2,}", " ")
+            .trim();
+        String normalizedEmail = emailInput.isEmpty() ? currentProfile.email() : emailInput;
+        String rawPhone = phoneInput.isEmpty() ? currentProfile.phone() : phoneInput;
+        String normalizedPhone = rawPhone.replaceAll("\\D", "");
+
+        Database.UserProfile draftProfile = new Database.UserProfile(
+            currentProfile.id(),
+            currentProfile.username(),
+            normalizedEmail,
+            normalizedPhone,
+            normalizedFullName
+        );
+
+        if (normalizedFullName.isBlank() || normalizedEmail.isBlank() || normalizedPhone.isBlank()) {
+            return renderProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
+        }
+
+        if (normalizedFullName.length() < 2 || normalizedFullName.length() > 100) {
+            return renderProfilePage(currentUser, null, "Full name must be between 2 and 100 characters.", draftProfile);
+        }
+        if (!NAME_PATTERN.matcher(normalizedFullName).matches()) {
+            return renderProfilePage(currentUser, null, "Full name may only include letters, spaces, apostrophes, periods, or hyphens.", draftProfile);
+        }
+
+        if (normalizedEmail.length() > 255) {
+            return renderProfilePage(currentUser, null, "Email address is too long.", draftProfile);
+        }
+        if (!EMAIL_PATTERN.matcher(normalizedEmail).matches()) {
+            return renderProfilePage(currentUser, null, "Please enter a valid email address.", draftProfile);
+        }
+
+        if (!PHONE_PATTERN.matcher(normalizedPhone).matches()) {
+            return renderProfilePage(currentUser, null, "Phone number must contain exactly 10 digits.", draftProfile);
+        }
+
+        boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
+        if (changePassword) {
+            if (newPassword.length() < 8) {
+                return renderProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
             }
-
-            Database.UserProfile draftProfile = new Database.UserProfile(
-                currentProfile.id(),
-                currentProfile.username(),
-               email.isEmpty() ? currentProfile.email() : email,
-                phone.isEmpty() ? currentProfile.phone() : phone,
-                fullName.isEmpty() ? currentProfile.name() : fullName
-            );
-
-            if (fullName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
-                return renderProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
+            if (!PASSWORD_COMPLEXITY_PATTERN.matcher(newPassword).matches()) {
+                return renderProfilePage(currentUser, null, "Password must include at least one letter and one number.", draftProfile);
             }
-
-            boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
-            if (changePassword) {
-                if (newPassword.length() < 8) {
-                    return renderProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
-                }
-                if (!newPassword.equals(confirmPassword)) {
-                    return renderProfilePage(currentUser, null, "Password confirmation does not match.", draftProfile);
-                }
+            if (newPassword.contains(" ")) {
+                return renderProfilePage(currentUser, null, "Password cannot contain spaces.", draftProfile);
             }
+            if (!newPassword.equals(confirmPassword)) {
+                return renderProfilePage(currentUser, null, "Password confirmation does not match.", draftProfile);
+            }
+        }
 
-            String passwordHash = changePassword ? Password.hash(newPassword) : null;
-            Database.updateUserProfile(currentProfile.id(), email, phone, fullName, passwordHash);
+        String passwordHash = changePassword ? Password.hash(newPassword) : null;
+
+        try {
+            Database.updateUserProfile(currentProfile.id(), normalizedEmail, normalizedPhone, normalizedFullName, passwordHash);
 
             Database.UserProfile updated = Database.getUserProfile(currentUser);
             return renderProfilePage(currentUser, "Profile updated successfully.", null, updated);
         } catch (SQLException e) {
             String msg = e.getMessage();
             if (msg != null && msg.toLowerCase(Locale.ROOT).contains("unique")) {
-                try {
-                    Database.UserProfile currentProfile = Database.getUserProfile(currentUser);
-                    Database.UserProfile draftProfile = new Database.UserProfile(
-                        currentProfile != null ? currentProfile.id() : 0,
-                        currentProfile != null ? currentProfile.username() : currentUser,
-                        email,
-                        phone,
-                        fullName
-                    );
-                    return renderProfilePage(currentUser, null, "That email is already associated with another account.", draftProfile);
-                } catch (SQLException ex) {
-                    ex.printStackTrace();
-                }
+                return renderProfilePage(currentUser, null, "That email is already associated with another account.", draftProfile);
             }
             e.printStackTrace();
-            return renderProfilePage(currentUser, null, "Database error while updating your profile.", null);
+            return renderProfilePage(currentUser, null, "Database error while updating your profile.", draftProfile);
         }
     }
 

@@ -99,6 +99,7 @@ public class Web_Server {
 
     private static String handleRoute(String method, String path, String query, String body,
                                       String currentUser, List<String> extraHeaders) {
+        Map<String, String> queryParams = parseQueryMap(query);
         String verb = method.toUpperCase(Locale.ROOT);
 
         if ("GET".equals(verb) && "/logout".equals(path)) {
@@ -144,29 +145,38 @@ public class Web_Server {
             return Guest_Dashboard.guestPage();
         }
 
-        if ("GET".equals(verb) && "/guest-scrolls".equals(path)) {
+        if ("GET".equalsIgnoreCase(method) && "/guest-scrolls".equals(path)) {
+            String uploaderId = queryParams.getOrDefault("uploaderId", "").trim();
+            String scrollId   = queryParams.getOrDefault("scrollId", "").trim();
+            String name       = queryParams.getOrDefault("name", "").trim();
+            String uploadDate = queryParams.getOrDefault("uploadDate", "").trim(); // yyyy-MM-dd
+
             List<String> anchors;
             try {
-                List<Database.ScrollSummary> rows = Database.listAllScrollSummaries();
+                List<Database.ScrollListRow> rows =
+                    Database.listFilteredScrolls(uploaderId, scrollId, name, uploadDate);
+
                 anchors = new ArrayList<>();
-                for (Database.ScrollSummary row : rows) {
-                    String t = row.title() == null ? "(untitled)" : row.title();
-                    String safeTitle = escapeHtml(t);
+                for (Database.ScrollListRow row : rows) {
+                    String safeTitle = escapeHtml(row.title() == null ? "(untitled)" : row.title());
                     String href = "/scroll/" + row.id() + "/preview";
                     anchors.add(
-                        "<div class=\"scroll-row\">" +
-                        "<span class=\"scroll-title\">" + safeTitle + "</span>" +
-                        "<a class=\"preview-link btn\" href=\"" + href + "\">Preview</a>" +
-                        "</div>"
+                        "<a class=\"card\" href=\"" + href + "\">" +
+                        "<div class=\"card-title\">" + safeTitle + "</div>" +
+                        "<div class=\"meta\">" +
+                            "<span>Uploader: " + escapeHtml(row.uploaderName() == null ? "Anonymous" : row.uploaderName()) + "</span>" +
+                            "<span>Date: " + escapeHtml(row.createdAt() == null ? "" : row.createdAt()) + "</span>" +
+                        "</div>" +
+                        "</a>"
                     );
-
                 }
             } catch (SQLException e) {
                 e.printStackTrace();
                 anchors = Collections.emptyList();
             }
-            return Guest_ViewAllScrolls.pageWithAnchors(anchors);
+            return Guest_ViewAllScrolls.pageWithFilters(uploaderId, scrollId, name, uploadDate, anchors);
         }
+
 
         // /scroll/{id}/preview
         if ("GET".equals(verb) && path.startsWith("/scroll/") && path.endsWith("/preview")) {
@@ -867,6 +877,44 @@ public class Web_Server {
             return null;
         }
     }
+    private static String nullTo(String s, String fallback) {
+        return (s == null) ? fallback : s;
+    }
+
+    private static java.util.Map<String,String> parseQueryParams(String uri) {
+        java.util.Map<String,String> map = new java.util.HashMap<>();
+        int q = uri.indexOf('?');
+        if (q == -1) return map;
+        String query = uri.substring(q + 1);
+        for (String part : query.split("&")) {
+            int eq = part.indexOf('=');
+            if (eq == -1) continue;
+            String key = java.net.URLDecoder.decode(part.substring(0, eq), java.nio.charset.StandardCharsets.UTF_8);
+            String val = java.net.URLDecoder.decode(part.substring(eq + 1), java.nio.charset.StandardCharsets.UTF_8);
+            map.put(key, val);
+        }
+        return map;
+    }
+
+    private static Map<String, String> parseQueryMap(String query) {
+        if (query == null || query.isEmpty()) return Collections.emptyMap();
+        Map<String, String> map = new HashMap<>();
+        for (String part : query.split("&")) {
+            if (part.isEmpty()) continue;
+            int eq = part.indexOf('=');
+            final String key, val;
+            if (eq < 0) {
+                key = URLDecoder.decode(part, StandardCharsets.UTF_8);
+                val = "";
+            } else {
+                key = URLDecoder.decode(part.substring(0, eq), StandardCharsets.UTF_8);
+                val = URLDecoder.decode(part.substring(eq + 1), StandardCharsets.UTF_8);
+            }
+            map.put(key, val);
+        }
+        return map;
+    }
+
 
     private static Path findPdfPath(int scrollId, String title) {
         try {

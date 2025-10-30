@@ -86,12 +86,70 @@ public class Web_Server {
                 return;
             }
 
+            if ("GET".equalsIgnoreCase(method) && path.startsWith("/scroll/") && path.endsWith("/download")) {
+                Integer sid = parseScrollId(path, "/download");
+                if (sid == null) {
+                    sendResponse(out,
+                        errorPage("Not found", "The requested scroll does not exist."),
+                        java.util.Collections.emptyList());
+                    return;
+                }
+
+                Database.ScrollDetails details = null;
+                try {
+                    details = Database.findScrollById(sid);
+                } catch (java.sql.SQLException e) {
+                    e.printStackTrace();
+                }
+                String title = (details != null && details.title() != null)
+                        ? details.title()
+                        : ("scroll-" + sid);
+
+                java.nio.file.Path pdfPath = findPdfPath(sid, title);
+                if (pdfPath == null || !java.nio.file.Files.exists(pdfPath)) {
+                    sendResponse(out,
+                        errorPage("Not found", "PDF file for this scroll was not found on the server."),
+                        java.util.Collections.emptyList());
+                    return;
+                }
+                // send binary PDF download (NOT HTML)
+                sendPdfDownload(clientSocket, pdfPath, title);
+                return;
+            }
+
             String currentUser = getCookieValue(headers, COOKIE_NAME);
 
             List<String> extraHeaders = new ArrayList<>();
             String responseBody = handleRoute(method, path, query, body, currentUser, extraHeaders);
 
             sendResponse(out, responseBody, extraHeaders);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void sendPdfDownload(Socket clientSocket, java.nio.file.Path pdfPath, String title) {
+        try {
+            byte[] data = java.nio.file.Files.readAllBytes(pdfPath);
+            String safeTitle = sanitizeTitleForFilename(title == null ? "scroll" : title);
+            if (safeTitle.isBlank()) {
+                safeTitle = "scroll";
+            }
+            String filename = safeTitle + ".pdf";
+
+            var rawOut = clientSocket.getOutputStream();
+            var pw = new PrintWriter(new OutputStreamWriter(rawOut, java.nio.charset.StandardCharsets.UTF_8), false);
+
+            pw.println("HTTP/1.1 200 OK");
+            pw.println("Content-Type: application/pdf");
+            pw.println("Content-Disposition: attachment; filename=\"" + filename + "\"");
+            pw.println("Content-Length: " + data.length);
+            pw.println("Connection: close");
+            pw.println();
+            pw.flush(); // flush headers
+
+            rawOut.write(data);
+            rawOut.flush();
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -302,20 +360,28 @@ public class Web_Server {
             }
             java.util.List<String> anchors = new java.util.ArrayList<>();
             for (Database.ScrollListRow r : rows) {
-                String title = r.title() == null ? "(untitled)" : r.title();
+                String title    = r.title() == null ? "(untitled)" : r.title();
                 String uploader = r.uploaderName() == null ? "Anonymous" : r.uploaderName();
-                String created = r.createdAt() == null ? "" : r.createdAt();
-                int id = r.id();
-
+                String created  = r.createdAt() == null ? "" : r.createdAt();
+                int id          = r.id();
                 anchors.add("""
-                    <a class="card" href="/scroll/%d/preview">
-                    <div class="card-title">%s</div>
-                    <div class="meta">
-                        <span>Uploader: %s</span>
-                        <span>%s</span>
-                    </div>
+                    <div class="card scroll-card">
+                    <a class="card-main" href="/scroll/%d/preview">
+                        <div class="card-title">%s</div>
+                        <div class="meta">
+                            <span>Uploader: %s</span>
+                            <span>%s</span>
+                        </div>
                     </a>
-                """.formatted(id, escape(title), escape(uploader), escape(created)));
+                    <form class="download-form" method="GET" action="/scroll/%d/download">
+                        <button type="submit" class="btn-small">Download</button>
+                    </form>
+                    </div>
+                """.formatted(id,
+                            escape(title),
+                            escape(uploader),
+                            escape(created),
+                            id));
             }
             return Logged_BrowseScrolls.pageWithFilters(uploaderId, scrollId, name, uploadDate, anchors, currentUser);
         }

@@ -130,6 +130,26 @@ public class Web_Server {
             return handleLogin(query, extraHeaders);
         }
 
+        if ("GET".equals(verb) && "/admin-upload".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in as admin to upload scrolls.");
+            }
+            if (!"admin".equalsIgnoreCase(currentUser)) {
+                return Login_Page.html("Access denied: admin upload is only available to admin users.");
+            }
+            return Admin_UploadScrolls.uploadPage();
+        }
+
+        if ("POST".equals(verb) && "/admin-upload".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in as admin to upload scrolls.");
+            }
+            if (!"admin".equalsIgnoreCase(currentUser)) {
+                return Login_Page.html("Access denied: admin upload is only available to admin users.");
+            }
+            return handleUpload(body, currentUser);
+        }
+
         if ("GET".equals(verb) && "/upload".equals(path)) {
             if (currentUser == null || currentUser.isBlank()) {
                 return Login_Page.html("Please log in to upload scrolls.");

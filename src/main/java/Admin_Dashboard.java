@@ -166,7 +166,7 @@ public class Admin_Dashboard {
                         <div class="feature-title">My Scrolls</div>
                         <div class="feature-description">View and manage your uploaded scrolls</div>
                       </a>
-                      
+                    
                       <a href="/admin-profile" class="feature-card">
                         <div class="feature-icon">👤</div>
                         <div class="feature-title">Profile</div>

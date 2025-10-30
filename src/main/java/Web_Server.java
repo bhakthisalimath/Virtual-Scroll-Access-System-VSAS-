@@ -247,8 +247,54 @@ public class Web_Server {
             return Admin_BrowseScrolls.browsePage();
         }
 
-        if ("GET".equals(verb) && "/browse-scrolls".equals(path)) {
-            return Logged_BrowseScrolls.browsePage();
+        if ("GET".equals(verb) && "/logged-browse".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in to browse scrolls.");
+            }
+            String uploaderId = "";
+            String scrollId = "";
+            String name = "";
+            String uploadDate = "";
+            if (query != null && !query.isBlank()) {
+                for (String pair : query.split("&")) {
+                    String[] kv = pair.split("=", 2);
+                    if (kv.length == 2) {
+                        String key = java.net.URLDecoder.decode(kv[0], java.nio.charset.StandardCharsets.UTF_8);
+                        String val = java.net.URLDecoder.decode(kv[1], java.nio.charset.StandardCharsets.UTF_8);
+                        switch (key) {
+                            case "uploaderId" -> uploaderId = val;
+                            case "scrollId" -> scrollId = val;
+                            case "name" -> name = val;
+                            case "uploadDate" -> uploadDate = val;
+                        }
+                    }
+                }
+            }
+            java.util.List<Database.ScrollListRow> rows;
+            try {
+                rows = Database.listFilteredScrolls(uploaderId, scrollId, name, uploadDate);
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+                rows = java.util.Collections.emptyList();
+            }
+            java.util.List<String> anchors = new java.util.ArrayList<>();
+            for (Database.ScrollListRow r : rows) {
+                String title = r.title() == null ? "(untitled)" : r.title();
+                String uploader = r.uploaderName() == null ? "Anonymous" : r.uploaderName();
+                String created = r.createdAt() == null ? "" : r.createdAt();
+                int id = r.id();
+
+                anchors.add("""
+                    <a class="card" href="/scroll/%d/preview">
+                    <div class="card-title">%s</div>
+                    <div class="meta">
+                        <span>Uploader: %s</span>
+                        <span>%s</span>
+                    </div>
+                    </a>
+                """.formatted(id, escape(title), escape(uploader), escape(created)));
+            }
+            return Logged_BrowseScrolls.pageWithFilters(uploaderId, scrollId, name, uploadDate, anchors, currentUser);
         }
 
         if ("GET".equals(verb) && "/admin-my-scrolls".equals(path)) {
@@ -993,6 +1039,14 @@ public class Web_Server {
         }
     }
 
+    private static String escape(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
 
     private static String successPage(String heading, String message) {
         return """

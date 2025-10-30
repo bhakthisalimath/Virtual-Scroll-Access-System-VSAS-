@@ -140,7 +140,7 @@ public class Logged_Dashboard {
                     </div>
                     
                     <div class="feature-grid">
-                      <a href="/browse-scrolls" class="feature-card">
+                      <a href="/logged-browse" class="feature-card">
                         <div class="feature-icon">📜</div>
                         <div class="feature-title">Browse Scrolls</div>
                         <div class="feature-description">Explore and download available scrolls from our collection</div>

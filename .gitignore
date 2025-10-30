@@ -19,5 +19,3 @@ build/
 *.iml
 
 .DS_Store
-
-vsas.db

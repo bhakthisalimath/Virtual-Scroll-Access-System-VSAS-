@@ -394,7 +394,60 @@ public class Web_Server {
             if (currentUser == null || currentUser.isBlank()) {
                 return Login_Page.html("Please log in to view your scrolls.");
             }
-            return Logged_MyScrolls.myScrollsPage();
+            java.util.List<Database.ScrollListRow> myRows = java.util.Collections.emptyList();
+            try {
+                myRows = Database.listScrollsForUser(currentUser);
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+            }
+            return Logged_MyScrolls.myScrollsPage(currentUser, myRows, null, true);
+        }
+
+        if ("POST".equals(verb) && "/my-scrolls/rename".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in to rename your scroll.");
+            }
+            java.util.Map<String, String> form = parseFormEncoded(body);
+            String idStr = form.getOrDefault("id", "").trim();
+            String newTitle = form.getOrDefault("newTitle", "").trim();
+
+            int scrollId = -1;
+            try {
+                scrollId = Integer.parseInt(idStr);
+            } catch (NumberFormatException ignored) {}
+
+            boolean ok = false;
+            if (scrollId > 0 && !newTitle.isEmpty()) {
+                try {
+                    ok = Database.renameScrollForUser(scrollId, currentUser, newTitle);
+                } catch (java.sql.SQLException e) {
+                    e.printStackTrace();
+                }
+            }
+
+            java.util.List<Database.ScrollListRow> myRows;
+            try {
+                myRows = Database.listScrollsForUser(currentUser);
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+                myRows = java.util.Collections.emptyList();
+            }
+
+            if (ok) {
+                return Logged_MyScrolls.myScrollsPage(
+                        currentUser,
+                        myRows,
+                        "Scroll name updated.",
+                        true
+                );
+            } else {
+                return Logged_MyScrolls.myScrollsPage(
+                        currentUser,
+                        myRows,
+                        "Could not update scroll name. Make sure the scroll is yours and the name is not empty.",
+                        false
+                );
+            }
         }
 
         if ("/admin-profile".equals(path)) {
@@ -1074,17 +1127,18 @@ public class Web_Server {
         return map;
     }
 
-
     private static Path findPdfPath(int scrollId, String title) {
         try {
             java.nio.file.Path uploads = java.nio.file.Path.of("uploads");
             if (!java.nio.file.Files.isDirectory(uploads)) return null;
 
             String base = sanitizeTitleForFilename(title == null ? "" : title);
-            // Try exact common patterns, in priority order
+
+            // ✅ NEW: try id-only first (rename-proof)
             java.util.List<java.nio.file.Path> candidates = new java.util.ArrayList<>();
-            candidates.add(uploads.resolve(scrollId + "_" + base + ".pdf"));
-            candidates.add(uploads.resolve(base + ".pdf"));
+            candidates.add(uploads.resolve(scrollId + ".pdf"));              // <id>.pdf
+            candidates.add(uploads.resolve(scrollId + "_" + base + ".pdf")); // <id>_<title>.pdf (your old pattern)
+            candidates.add(uploads.resolve(base + ".pdf"));                  // <title>.pdf
 
             for (java.nio.file.Path c : candidates) {
                 if (java.nio.file.Files.exists(c)) return c;
@@ -1127,6 +1181,7 @@ public class Web_Server {
             return null;
         }
     }
+
 
     private static String escape(String s) {
         if (s == null) return "";

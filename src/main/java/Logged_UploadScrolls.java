@@ -15,6 +15,9 @@ public class Logged_UploadScrolls {
                   <style>
                     body{font-family:Segoe UI,Arial,sans-serif;margin:0;padding:24px;background:#f6f8fb}
                     .card{max-width:760px;margin:32px auto;padding:20px;background:white;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,0.06)}
+                    .actions{display:flex;justify-content:flex-start;margin-bottom:16px}
+                    .return-btn{background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 15px rgba(102,126,234,0.25);transition:transform .2s ease,box-shadow .2s ease}
+                    .return-btn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(102,126,234,0.35)}
                     label{display:block;margin-bottom:6px;font-weight:600}
                     .row{display:flex;gap:12px}
                     .col{flex:1}
@@ -23,6 +26,9 @@ public class Logged_UploadScrolls {
                 </head>
                 <body>
                   <div class=\"card\">
+                    <div class=\"actions\">
+                      <a class=\"return-btn\" href=\"/my-scrolls\">← Back to My Scrolls</a>
+                    </div>
                     <h2>Upload a PDF Scroll</h2>
                     <form id=\"uploadForm\" method=\"POST\" action=\"/upload\">
                       <div style=\"margin:12px 0\">

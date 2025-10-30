@@ -185,6 +185,35 @@ public class Logged_BrowseScrolls {
               box-shadow: 0 12px 30px -18px rgba(0,0,0,.15);
             }
 
+            .scroll-card {
+              display: flex;
+              flex-direction: column;
+              gap: 0.75rem;
+            }
+
+            .scroll-card .card-main {
+              text-decoration: none;
+              color: inherit;
+            }
+
+            .download-form {
+              margin-top: auto;
+            }
+
+            .btn-small {
+              display: inline-block;
+              padding: 0.35rem 0.7rem;
+              font-size: 0.8rem;
+              border: none;
+              background: #0f766e;
+              color: #fff;
+              border-radius: 0.4rem;
+              cursor: pointer;
+            }
+            .btn-small:hover {
+              background: #115e56;
+            }
+
             /* Toolbar (filters) */
             .toolbar {
               display:flex; flex-wrap:wrap; gap:12px; align-items:end;

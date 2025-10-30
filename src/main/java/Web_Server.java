@@ -198,12 +198,12 @@ public class Web_Server {
         }
 
 
-        // /scroll/{id}/preview
         if ("GET".equals(verb) && path.startsWith("/scroll/") && path.endsWith("/preview")) {
             Integer id = parseScrollId(path, "/preview");
             if (id == null) {
                 return errorPage("Not found", "The requested scroll does not exist.");
             }
+
             Database.ScrollDetails details = null;
             try {
                 details = Database.findScrollById(id);
@@ -215,9 +215,32 @@ public class Web_Server {
             }
 
             byte[] pdfBytes = loadScrollPdfBytes(id, details.title());
-            return Guest_ScrollPreview.page(details.title(), details.uploaderName(), details.createdAt(), pdfBytes);
-        }
 
+            //show logged-in preview with same UI
+            if (currentUser != null && !currentUser.isBlank()) {
+                String displayName = currentUser;
+                try {
+                    String fullName = Database.getName(currentUser);
+                    if (fullName != null && !fullName.isBlank()) {
+                        displayName = fullName;
+                    }
+                } catch (SQLException e) {
+                }
+                return Logged_ScrollPreview.page(
+                        details.title(),
+                        details.uploaderName(),
+                        details.createdAt(),
+                        pdfBytes,
+                        displayName
+                );
+            }
+            return Guest_ScrollPreview.page(
+                    details.title(),
+                    details.uploaderName(),
+                    details.createdAt(),
+                    pdfBytes
+            );
+        }
 
         if ("GET".equals(verb) && "/browse".equals(path)) {
             return Guest_Dashboard.guestPage();

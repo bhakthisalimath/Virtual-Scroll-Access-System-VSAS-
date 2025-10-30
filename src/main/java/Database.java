@@ -458,4 +458,67 @@ public class Database {
             ps.executeUpdate();
         }
     }
+
+    // List only the scrolls uploaded by the given username
+    public static java.util.List<ScrollListRow> listScrollsForUser(String username) throws SQLException {
+        java.util.ArrayList<ScrollListRow> out = new java.util.ArrayList<>();
+        if (username == null || username.isBlank()) {
+            return out;
+        }
+
+        String sql = """
+            SELECT s.id,
+                s.title,
+                COALESCE(u.name, 'Anonymous') AS uploader_name,
+                s.created_at
+            FROM scrolls s
+            JOIN users u ON u.id = s.uploader_id
+            WHERE u.username = ?
+            ORDER BY s.created_at DESC, s.id DESC
+        """;
+
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new ScrollListRow(
+                        rs.getInt("id"),
+                        rs.getString("title"),
+                        rs.getString("uploader_name"),
+                        rs.getString("created_at")
+                    ));
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Rename a scroll but only if it belongs to the given username.
+     * Returns true if a row was actually updated.
+     */
+    public static boolean renameScrollForUser(int scrollId, String username, String newTitle) throws SQLException {
+        if (username == null || username.isBlank()) return false;
+        if (newTitle == null) newTitle = "";
+        newTitle = newTitle.trim();
+        if (newTitle.isEmpty()) return false;
+
+        String sql = """
+            UPDATE scrolls
+            SET title = ?
+            WHERE id = ?
+            AND uploader_id = (SELECT id FROM users WHERE username = ?)
+        """;
+
+        try (Connection c = get();
+            PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, newTitle);
+            ps.setInt(2, scrollId);
+            ps.setString(3, username);
+            int updated = ps.executeUpdate();
+            return updated > 0;
+        }
+    }
+
 }

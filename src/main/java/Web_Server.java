@@ -262,6 +262,10 @@ public class Web_Server {
             return Admin_UserList.userListPage();
         }
 
+        if ("GET".equals(verb) && "/admin-delete-user".equals(path)) {
+            return handleDeleteUser(query, currentUser);
+        }
+
         if ("GET".equals(verb) && "/admin-scroll-statistics".equals(path)) {
             return Admin_ScrollStatistics.scrollStatisticsPage();
         }
@@ -1030,5 +1034,51 @@ public class Web_Server {
             </body>
             </html>
             """.formatted(escapeHtml(heading), escapeHtml(message));
+    }
+
+    private static String handleDeleteUser(String query, String currentUser) {
+        // Check if user is admin
+        if (!"admin".equalsIgnoreCase(currentUser)) {
+            return Login_Page.html("Access denied: Only admin users can delete users.");
+        }
+
+        Map<String, String> params = parseFormEncoded(query);
+        String userIdStr = params.get("id");
+        
+        if (userIdStr == null || userIdStr.trim().isEmpty()) {
+            return Admin_UserList.userListPage();
+        }
+
+        try {
+            int userId = Integer.parseInt(userIdStr.trim());
+            
+            // Prevent admin from deleting themselves
+            if (userId == 1) { // Assuming admin has id 1
+                return Admin_UserList.userListPage();
+            }
+            
+            boolean deleted = Admin_UserList.deleteUser(userId);
+            if (deleted) {
+                // Redirect back to user list after successful deletion
+                return """
+                    <!doctype html>
+                    <html>
+                    <head>
+                        <meta http-equiv="refresh" content="0;url=/admin-user-list">
+                    </head>
+                    <body>
+                        <p>User deleted successfully. Redirecting...</p>
+                    </body>
+                    </html>
+                    """;
+            } else {
+                return Admin_UserList.userListPage();
+            }
+        } catch (NumberFormatException e) {
+            return Admin_UserList.userListPage();
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return Admin_UserList.userListPage();
+        }
     }
 }

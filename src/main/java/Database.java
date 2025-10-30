@@ -57,6 +57,10 @@ public class Database {
                 )
             """);
 
+            if (scrollsTableEmpty(c)) {
+                bootstrapScrollsFromUploads(c);
+            }
+
             try (PreparedStatement checkAdmin = c.prepareStatement("SELECT id FROM users WHERE username='admin'");
                  ResultSet rsAdmin = checkAdmin.executeQuery()) {
                 if (!rsAdmin.next()) {
@@ -110,6 +114,41 @@ public class Database {
             throw new RuntimeException("DB init failed", e);
         }
     }
+
+    private static boolean scrollsTableEmpty(Connection c) throws SQLException {
+            try (Statement st = c.createStatement();
+                ResultSet rs = st.executeQuery("SELECT COUNT(*) AS cnt FROM scrolls")) {
+                return rs.next() && rs.getInt("cnt") == 0;
+            }
+        }
+
+        private static void bootstrapScrollsFromUploads(Connection c) throws SQLException {
+        java.io.File uploadsDir = new java.io.File("uploads");
+        if (!uploadsDir.isDirectory()) {
+            return; 
+        }
+
+        java.io.File[] files = uploadsDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".pdf"));
+        if (files == null) return;
+
+        for (java.io.File f : files) {
+            String name = f.getName();
+            String title = name;
+            if (title.endsWith(".pdf")) {
+                title = title.substring(0, title.length() - 4);
+            }
+            if (title.matches("\\d+_.*")) {
+                title = title.substring(title.indexOf('_') + 1);
+            }
+
+            try (PreparedStatement ps = c.prepareStatement(
+                    "INSERT INTO scrolls(title, uploader_id) VALUES (?, NULL)")) {
+                ps.setString(1, title);
+                ps.executeUpdate();
+            }
+        }
+    }
+
 
     public static java.util.List<ScrollSummary> listAllScrollSummaries() throws SQLException {
         java.util.ArrayList<ScrollSummary> list = new java.util.ArrayList<>();

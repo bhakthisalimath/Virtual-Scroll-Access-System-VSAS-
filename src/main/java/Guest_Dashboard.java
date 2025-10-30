@@ -151,4 +151,117 @@ public class Guest_Dashboard {
                 </html>
                 """;
     }
+
+    public static String browsePage() {
+        return """
+                <!doctype html>
+                <html lang="en">
+                <head>
+                  <meta charset="utf-8">
+                  <meta name="viewport" content="width=device-width, initial-scale=1">
+                  <title>Browse Scrolls</title>
+                  <style>
+                    body { 
+                      font-family: 'Segoe UI', Arial, sans-serif; 
+                      margin: 0; 
+                      padding: 2rem;
+                      background: linear-gradient(135deg, #667eea, #764ba2);
+                      min-height: 100vh;
+                    }
+                    .container { 
+                      max-width: 1200px; 
+                      margin: 0 auto; 
+                      background: white; 
+                      border-radius: 20px; 
+                      padding: 2rem; 
+                      box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+                    }
+                    .header { 
+                      text-align: center; 
+                      margin-bottom: 2rem; 
+                      color: #667eea; 
+                    }
+                    .scroll-grid { 
+                      display: grid; 
+                      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); 
+                      gap: 1.5rem; 
+                      margin: 2rem 0; 
+                    }
+                    .scroll-card { 
+                      background: #f8f9fa; 
+                      border-radius: 12px; 
+                      padding: 1.5rem; 
+                      border: 1px solid #e9ecef; 
+                      transition: all 0.3s ease; 
+                    }
+                    .scroll-card:hover { 
+                      transform: translateY(-2px); 
+                      box-shadow: 0 8px 25px rgba(0,0,0,0.1); 
+                    }
+                    .scroll-title { 
+                      font-size: 1.2rem; 
+                      font-weight: 600; 
+                      color: #333; 
+                      margin-bottom: 0.5rem; 
+                    }
+                    .scroll-meta { 
+                      color: #666; 
+                      font-size: 0.9rem; 
+                    }
+                    .actions { 
+                      text-align: center; 
+                      margin-top: 2rem; 
+                    }
+                    .btn { 
+                      padding: 12px 24px; 
+                      border: none; 
+                      border-radius: 8px; 
+                      cursor: pointer; 
+                      text-decoration: none; 
+                      display: inline-block; 
+                      margin: 0 0.5rem; 
+                      font-weight: 500;
+                      transition: all 0.3s ease;
+                    }
+                    .btn-primary { 
+                      background: linear-gradient(135deg, #667eea, #764ba2); 
+                      color: white; 
+                    }
+                    .btn:hover { 
+                      transform: translateY(-2px);
+                      box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+                    }
+                  </style>
+                </head>
+                <body>
+                  <div class="container">
+                    <div class="header">
+                      <h1>Browse Available Scrolls</h1>
+                      <p>Explore the collection of scrolls available in the system</p>
+                    </div>
+                    
+                    <div class="scroll-grid">
+                      <div class="scroll-card">
+                        <div class="scroll-title">Ancient Wisdom Scroll</div>
+                        <div class="scroll-meta">Uploaded by: System Admin</div>
+                      </div>
+                      <div class="scroll-card">
+                        <div class="scroll-title">Mystical Knowledge</div>
+                        <div class="scroll-meta">Uploaded by: System Admin</div>
+                      </div>
+                      <div class="scroll-card">
+                        <div class="scroll-title">Historical Records</div>
+                        <div class="scroll-meta">Uploaded by: System Admin</div>
+                      </div>
+                    </div>
+                    
+                    <div class="actions">
+                      <a href="/guest" class="btn btn-primary">Back to Guest Dashboard</a>
+                      <a href="/guest-scrolls" class="btn btn-primary">View All Scrolls</a>
+                    </div>
+                  </div>
+                </body>
+                </html>
+                """;
+    }
 }

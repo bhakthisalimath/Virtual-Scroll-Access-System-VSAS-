@@ -521,4 +521,14 @@ public class Database {
         }
     }
 
+    public static boolean updateUserType(int userId, int newType) throws SQLException {
+        if (newType != 0 && newType != 1) newType = 1; // clamp
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement("UPDATE users SET user_type = ? WHERE id = ?")) {
+            ps.setInt(1, newType);
+            ps.setInt(2, userId);
+            int updated = ps.executeUpdate();
+            return updated > 0;
+        }
+    }
 }

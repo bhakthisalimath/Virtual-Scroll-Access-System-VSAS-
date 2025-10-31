@@ -198,9 +198,45 @@ public class Admin_UserList {
                       transform: translateY(-1px);
                       box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
                     }
+                    .role-btn {
+                      border: none;
+                      padding: 8px 12px;
+                      border-radius: 6px;
+                      cursor: pointer;
+                      font-size: 12px;
+                      font-weight: 600;
+                      transition: all 0.3s ease;
+                      text-decoration: none;
+                      display: inline-block;
+                      margin-left: 8px;
+                    }
+                    .promote-btn {
+                      background: linear-gradient(135deg, #4ecdc4, #44a08d);
+                      color: white;
+                    }
+                    .promote-btn:hover {
+                      background: linear-gradient(135deg, #3fb8b0, #3a8b78);
+                      transform: translateY(-1px);
+                      box-shadow: 0 4px 12px rgba(78, 205, 196, 0.3);
+                    }
+                    .demote-btn {
+                      background: linear-gradient(135deg, #ff9f43, #ff6f00);
+                      color: white;
+                    }
+                    .demote-btn:hover {
+                      background: linear-gradient(135deg, #ff8f1a, #e65c00);
+                      transform: translateY(-1px);
+                      box-shadow: 0 4px 12px rgba(255, 159, 67, 0.3);
+                    }
+                    .user-type-cell { 
+                      display: flex; 
+                      flex-direction: column; 
+                      gap: 8px; 
+                      align-items: flex-start; 
+                    }
                     .actions-column {
                       text-align: center;
-                      width: 120px;
+                      width: 260px;
                     }
                   </style>
                 </head>
@@ -233,22 +269,31 @@ public class Admin_UserList {
                 
                 for (UserInfo user : users) {
                     String userTypeClass = user.userType.equals("Admin") ? "user-type-admin" : "user-type-user";
+                    boolean isAdmin = user.userType.equals("Admin");
+                    int targetType = isAdmin ? 1 : 0; // 0 = admin, 1 = user
+                    String roleLabel = isAdmin ? "Demote to User" : "Promote to Admin";
+                    String roleBtnClass = isAdmin ? "demote-btn" : "promote-btn";
+
                     html.append(String.format("""
                             <tr>
                               <td><strong>%s</strong></td>
                               <td>%s</td>
                               <td>%s</td>
                               <td>%s</td>
-                              <td><span class="%s">%s</span></td>
-                              <td class="actions-column">
-                                <a href="/admin-delete-user?id=%d" class="delete-btn" 
-                                   onclick="return confirm('Are you sure you want to delete user \\'%s\\'? This action cannot be undone.')">
-                                  Delete
-                                </a>
+                              <td class=\"user-type-cell\">
+                                <span class=\"%s\">%s</span>
+                                <a href=\"/admin-set-user-type?id=%d&to=%d\" class=\"role-btn %s\" 
+                                   onclick=\"return confirm('Are you sure you want to %s \\\'%s\\\'?')\">%s</a>
+                              </td>
+                              <td class=\"actions-column\">
+                                <a href=\"/admin-delete-user?id=%d\" class=\"delete-btn\" 
+                                   onclick=\"return confirm('Are you sure you want to delete user \\\'%s\\\'? This action cannot be undone.')\">Delete</a>
                               </td>
                             </tr>
-                            """, 
-                            user.username, user.email, user.phone, user.name, userTypeClass, user.userType, 
+                            """,
+                            user.username, user.email, user.phone, user.name,
+                            userTypeClass, user.userType,
+                            user.id, targetType, roleBtnClass, roleLabel.toLowerCase(), user.username, roleLabel,
                             user.id, user.username));
                 }
                 

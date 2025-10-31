@@ -57,6 +57,13 @@ public class Admin_UserList {
     }
     
     public static String userListPage() {
+        return userListPage(null, 0, null, null);
+    }
+
+    public static String userListPage(String currentUsername,
+                                      int adminCount,
+                                      String flashMessage,
+                                      Boolean success) {
         StringBuilder html = new StringBuilder();
         html.append("""
                 <!doctype html>
@@ -180,6 +187,22 @@ public class Admin_UserList {
                       color: #718096;
                       font-size: 1.1rem;
                     }
+                    .flash {
+                      padding: 1rem 1.25rem;
+                      border-radius: 12px;
+                      margin-bottom: 1.5rem;
+                      font-weight: 600;
+                    }
+                    .flash.success {
+                      background: #ecfdf3;
+                      color: #166534;
+                      border: 1px solid rgba(22,101,52,0.25);
+                    }
+                    .flash.error {
+                      background: #fef2f2;
+                      color: #b91c1c;
+                      border: 1px solid rgba(185,28,28,0.25);
+                    }
                     .delete-btn {
                       background: linear-gradient(135deg, #ff6b6b, #ee5a24);
                       color: white;
@@ -209,6 +232,19 @@ public class Admin_UserList {
                       text-decoration: none;
                       display: inline-block;
                       margin-left: 8px;
+                    }
+                    .role-note {
+                      font-size: 12px;
+                      color: #6b7280;
+                      font-weight: 500;
+                      display: inline-block;
+                      padding: 6px 0;
+                    }
+                    .role-note.warning {
+                      color: #b45309;
+                    }
+                    .role-note.self {
+                      color: #2563eb;
                     }
                     .promote-btn {
                       background: linear-gradient(135deg, #4ecdc4, #44a08d);
@@ -244,9 +280,21 @@ public class Admin_UserList {
                   <div class="container">
                     <a href="/admin-dashboard" class="back-btn">← Back to Dashboard</a>
                     <h1 class="page-title">User Management</h1>
+                """);
+
+        if (flashMessage != null && !flashMessage.isBlank()) {
+            String flashClass = (success != null && !success) ? "flash error" : "flash success";
+            html.append("<div class=\"")
+                .append(flashClass)
+                .append("\">")
+                .append(escapeHtml(flashMessage))
+                .append("</div>");
+        }
+
+        html.append("""
                     <div class="table-container">
                 """);
-        
+
         try {
             List<UserInfo> users = getAllUsers();
             if (users.isEmpty()) {
@@ -266,13 +314,51 @@ public class Admin_UserList {
                           </thead>
                           <tbody>
                         """);
-                
+
                 for (UserInfo user : users) {
                     String userTypeClass = user.userType.equals("Admin") ? "user-type-admin" : "user-type-user";
-                    boolean isAdmin = user.userType.equals("Admin");
-                    int targetType = isAdmin ? 1 : 0; // 0 = admin, 1 = user
-                    String roleLabel = isAdmin ? "Demote to User" : "Promote to Admin";
-                    String roleBtnClass = isAdmin ? "demote-btn" : "promote-btn";
+                    boolean isAdminRole = user.userType.equals("Admin");
+                    int targetType = isAdminRole ? 1 : 0;
+                    String roleLabel = isAdminRole ? "Demote to User" : "Promote to Admin";
+                    String roleBtnClass = isAdminRole ? "demote-btn" : "promote-btn";
+
+                    String safeUsername = escapeHtml(nullSafe(user.username));
+                    String safeEmail = escapeHtml(nullSafe(user.email));
+                    String safePhone = escapeHtml(nullSafe(user.phone));
+                    String safeName = escapeHtml(nullSafe(user.name));
+                    String safeUserType = escapeHtml(nullSafe(user.userType));
+                    String confirmUsername = escapeJs(nullSafe(user.username));
+
+                    boolean isCurrent = currentUsername != null
+                            && currentUsername.equalsIgnoreCase(nullSafe(user.username));
+                    boolean disableRoleChange = isCurrent;
+                    String roleNoteClass = "role-note";
+                    String roleNoteText = null;
+
+                    if (!disableRoleChange && isAdminRole && adminCount <= 1) {
+                        disableRoleChange = true;
+                        roleNoteClass += " warning";
+                        roleNoteText = "At least one admin required";
+                    }
+                    if (isCurrent) {
+                        roleNoteClass += " self";
+                        roleNoteText = "Current account";
+                    }
+
+                    String roleActionHtml;
+                    if (disableRoleChange) {
+                        roleActionHtml = roleNoteText == null ? ""
+                                : "<span class=\"" + roleNoteClass + "\">" + escapeHtml(roleNoteText) + "</span>";
+                    } else {
+                        roleActionHtml = String.format("""
+                                <a href="/admin-set-user-type?id=%d&to=%d" class="role-btn %s"
+                                   onclick="return confirm('Are you sure you want to %s \\'%s\\'?')">%s</a>
+                                """,
+                                user.id, targetType, roleBtnClass,
+                                roleLabel.toLowerCase(),
+                                confirmUsername,
+                                escapeHtml(roleLabel));
+                    }
 
                     html.append(String.format("""
                             <tr>
@@ -280,39 +366,67 @@ public class Admin_UserList {
                               <td>%s</td>
                               <td>%s</td>
                               <td>%s</td>
-                              <td class=\"user-type-cell\">
-                                <span class=\"%s\">%s</span>
-                                <a href=\"/admin-set-user-type?id=%d&to=%d\" class=\"role-btn %s\" 
-                                   onclick=\"return confirm('Are you sure you want to %s \\\'%s\\\'?')\">%s</a>
+                              <td class="user-type-cell">
+                                <span class="%s">%s</span>
+                                %s
                               </td>
-                              <td class=\"actions-column\">
-                                <a href=\"/admin-delete-user?id=%d\" class=\"delete-btn\" 
-                                   onclick=\"return confirm('Are you sure you want to delete user \\\'%s\\\'? This action cannot be undone.')\">Delete</a>
+                              <td class="actions-column">
+                                <a href="/admin-delete-user?id=%d" class="delete-btn"
+                                   onclick="return confirm('Are you sure you want to delete user \\'%s\\'? This action cannot be undone.')">Delete</a>
                               </td>
                             </tr>
                             """,
-                            user.username, user.email, user.phone, user.name,
-                            userTypeClass, user.userType,
-                            user.id, targetType, roleBtnClass, roleLabel.toLowerCase(), user.username, roleLabel,
-                            user.id, user.username));
+                            safeUsername, safeEmail, safePhone, safeName,
+                            userTypeClass, safeUserType,
+                            roleActionHtml,
+                            user.id, confirmUsername));
                 }
-                
+
                 html.append("""
                           </tbody>
                         </table>
                         """);
             }
         } catch (SQLException e) {
-            html.append("<div class='no-users'>Error loading users: " + e.getMessage() + "</div>");
+            html.append("<div class='no-users'>Error loading users: " + escapeHtml(e.getMessage()) + "</div>");
         }
-        
+
         html.append("""
                     </div>
                   </div>
                 </body>
                 </html>
                 """);
-        
+
         return html.toString();
+    }
+
+    private static String nullSafe(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String escapeHtml(String input) {
+        if (input == null || input.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(input.length());
+        for (char c : input.toCharArray()) {
+            switch (c) {
+                case '<' -> sb.append("&lt;");
+                case '>' -> sb.append("&gt;");
+                case '&' -> sb.append("&amp;");
+                case '"' -> sb.append("&quot;");
+                case '\'' -> sb.append("&#39;");
+                default -> sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String escapeJs(String input) {
+        if (input == null) {
+            return "";
+        }
+        return input.replace("\\", "\\\\").replace("'", "\\'");
     }
 }

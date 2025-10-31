@@ -187,6 +187,50 @@ public class Web_Server {
         }
     }
 
+    private static boolean isAdminUser(String username) {
+        if (username == null || username.isBlank()) {
+            return false;
+        }
+        try {
+            return Database.isAdmin(username);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+    private static String renderUserListPage(String currentUser, String flashMessage, Boolean success) {
+        int adminCount = 0;
+        try {
+            adminCount = Database.countAdmins();
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return Admin_UserList.userListPage(currentUser, adminCount, flashMessage, success);
+    }
+
+    private static String redirectWithMessage(String basePath, String message, boolean success) {
+        StringBuilder target = new StringBuilder(basePath);
+        if (basePath.contains("?")) {
+            target.append('&');
+        } else {
+            target.append('?');
+        }
+        if (message != null && !message.isBlank()) {
+            target.append("msg=").append(URLEncoder.encode(message, StandardCharsets.UTF_8)).append('&');
+        }
+        target.append("ok=").append(success ? "1" : "0");
+        return """
+            <!doctype html>
+            <html>
+            <head>
+              <meta http-equiv="refresh" content="0;url=%s">
+            </head>
+            <body>Redirecting...</body>
+            </html>
+            """.formatted(target.toString());
+    }
+
     private static String handleRoute(String method, String path, String query, String body,
                                       String currentUser, List<String> extraHeaders) {
         Map<String, String> queryParams = parseQueryMap(query);
@@ -201,7 +245,7 @@ public class Web_Server {
             if (currentUser == null || currentUser.isBlank()) {
                 return Login_Page.html(null);
             }
-            if ("admin".equalsIgnoreCase(currentUser)) {
+            if (isAdminUser(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
             try {
@@ -224,7 +268,7 @@ public class Web_Server {
             if (currentUser == null || currentUser.isBlank()) {
                 return Login_Page.html("Please log in as admin to upload scrolls.");
             }
-            if (!"admin".equalsIgnoreCase(currentUser)) {
+            if (!isAdminUser(currentUser)) {
                 return Login_Page.html("Access denied: admin upload is only available to admin users.");
             }
             return Admin_UploadScrolls.uploadPage();
@@ -234,7 +278,7 @@ public class Web_Server {
             if (currentUser == null || currentUser.isBlank()) {
                 return Login_Page.html("Please log in as admin to upload scrolls.");
             }
-            if (!"admin".equalsIgnoreCase(currentUser)) {
+            if (!isAdminUser(currentUser)) {
                 return Login_Page.html("Access denied: admin upload is only available to admin users.");
             }
             return handleUpload(body, currentUser);
@@ -359,7 +403,7 @@ public class Web_Server {
             if (currentUser == null || currentUser.isBlank()) {
                 return Login_Page.html("Please log in to view your dashboard.");
             }
-            if ("admin".equalsIgnoreCase(currentUser)) {
+            if (isAdminUser(currentUser)) {
                 return Admin_Dashboard.adminPage();
             }
             try {
@@ -372,10 +416,16 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/admin-dashboard".equals(path)) {
+            if (!isAdminUser(currentUser)) {
+                return Login_Page.html("Access denied: admin dashboard is restricted to administrators.");
+            }
             return Admin_Dashboard.adminPage();
         }
 
         if ("GET".equals(verb) && "/admin-browse-scrolls".equals(path)) {
+            if (!isAdminUser(currentUser)) {
+                return Login_Page.html("Access denied: please log in as an administrator.");
+            }
             String uploaderId = "";
             String scrollId = "";
             String name = "";
@@ -489,9 +539,12 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/admin-my-scrolls".equals(path)) {
+            if (!isAdminUser(currentUser)) {
+                return Login_Page.html("Access denied: only administrators can view this page.");
+            }
             java.util.List<Database.ScrollListRow> adminRows = java.util.Collections.emptyList();
             try {
-                adminRows = Database.listScrollsForUser("admin");
+                adminRows = Database.listScrollsForUser(currentUser);
             } catch (java.sql.SQLException e) {
                 e.printStackTrace();
             }
@@ -499,6 +552,9 @@ public class Web_Server {
         }
 
         if ("POST".equals(verb) && "/admin-my-scrolls/rename".equals(path)) {
+            if (!isAdminUser(currentUser)) {
+                return Login_Page.html("Access denied: only administrators can rename these scrolls.");
+            }
             java.util.Map<String, String> form = parseFormEncoded(body);
             String idStr = form.getOrDefault("id", "").trim();
             String newTitle = form.getOrDefault("newTitle", "").trim();
@@ -511,7 +567,7 @@ public class Web_Server {
             boolean ok = false;
             if (scrollId > 0 && !newTitle.isEmpty()) {
                 try {
-                    ok = Database.renameScrollForUser(scrollId, "admin", newTitle);
+                    ok = Database.renameScrollForUser(scrollId, currentUser, newTitle);
                 } catch (java.sql.SQLException e) {
                     e.printStackTrace();
                 }
@@ -519,7 +575,7 @@ public class Web_Server {
 
             java.util.List<Database.ScrollListRow> adminRows;
             try {
-                adminRows = Database.listScrollsForUser("admin");
+                adminRows = Database.listScrollsForUser(currentUser);
             } catch (java.sql.SQLException e) {
                 e.printStackTrace();
                 adminRows = java.util.Collections.emptyList();
@@ -609,7 +665,17 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/admin-user-list".equals(path)) {
-            return Admin_UserList.userListPage();
+            if (!isAdminUser(currentUser)) {
+                return Login_Page.html("Access denied: only administrators can view the user list.");
+            }
+            String flash = queryParams.getOrDefault("msg", null);
+            Boolean successFlag = null;
+            if (flash != null && !flash.isBlank()) {
+                successFlag = !"0".equals(queryParams.getOrDefault("ok", "1"));
+            } else {
+                flash = null;
+            }
+            return renderUserListPage(currentUser, flash, successFlag);
         }
 
         if ("GET".equals(verb) && "/admin-delete-user".equals(path)) {
@@ -617,40 +683,71 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/admin-set-user-type".equals(path)) {
-            if (currentUser == null || currentUser.isBlank() || !"admin".equalsIgnoreCase(currentUser)) {
+            if (!isAdminUser(currentUser)) {
                 return Login_Page.html("Access denied: Only admin users can change roles.");
             }
-            Map<String, String> q = parseFormEncoded(query);
-            String idStr = q.getOrDefault("id", "").trim();
-            String toStr = q.getOrDefault("to", "").trim();
+            String idStr = queryParams.getOrDefault("id", "").trim();
+            String toStr = queryParams.getOrDefault("to", "").trim();
+            if (idStr.isEmpty() || toStr.isEmpty()) {
+                return renderUserListPage(currentUser, "Missing user id or target role.", false);
+            }
             try {
                 int userId = Integer.parseInt(idStr);
                 int target = Integer.parseInt(toStr);
-                if (target != 0 && target != 1) target = 1;
+                if (target != 0 && target != 1) {
+                    target = 1;
+                }
+                Database.UserRole targetUser;
                 try {
-                    Database.updateUserType(userId, target);
-                    // Redirect to appropriate dashboard based on target type
-                    String redirectUrl = (target == 0) ? "/admin-dashboard" : "/dashboard";
-                    return """
-                        <!doctype html>
-                        <html>
-                        <head>
-                          <meta http-equiv="refresh" content="0;url=%s">
-                        </head>
-                        <body>Updating role and redirecting to dashboard...</body>
-                        </html>
-                        """.formatted(redirectUrl);
+                    targetUser = Database.findUserRoleById(userId);
                 } catch (SQLException e) {
                     e.printStackTrace();
-                    return errorPage("Error", "Failed to update user type.");
+                    return renderUserListPage(currentUser, "Unable to load the selected user.", false);
+                }
+                if (targetUser == null) {
+                    return renderUserListPage(currentUser, "The selected user no longer exists.", false);
+                }
+                boolean isTargetAdmin = targetUser.userType() == 0;
+                boolean isSelf = targetUser.username() != null &&
+                        targetUser.username().equalsIgnoreCase(currentUser);
+                if (isSelf) {
+                    return renderUserListPage(currentUser, "You cannot change your own role from this page.", false);
+                }
+                if (targetUser.userType() == target) {
+                    return renderUserListPage(currentUser, "No changes were made. The user already has that role.", false);
+                }
+                if (isTargetAdmin && target == 1) {
+                    int adminCount;
+                    try {
+                        adminCount = Database.countAdmins();
+                    } catch (SQLException e) {
+                        e.printStackTrace();
+                        adminCount = 1;
+                    }
+                    if (adminCount <= 1) {
+                        return renderUserListPage(currentUser, "Cannot demote the last remaining admin.", false);
+                    }
+                }
+                try {
+                    boolean updated = Database.updateUserType(userId, target);
+                    if (!updated) {
+                        return renderUserListPage(currentUser, "The user role could not be updated.", false);
+                    }
+                    String actionMsg = target == 0
+                        ? "Promoted " + targetUser.username() + " to admin."
+                        : "Demoted " + targetUser.username() + " to standard user.";
+                    return redirectWithMessage("/admin-user-list", actionMsg, true);
+                } catch (SQLException e) {
+                    e.printStackTrace();
+                    return renderUserListPage(currentUser, "Failed to update user role due to a database error.", false);
                 }
             } catch (NumberFormatException nfe) {
-                return errorPage("Invalid request", "Bad id or target user type.");
+                return renderUserListPage(currentUser, "Invalid user id or target role.", false);
             }
         }
 
         if ("GET".equals(verb) && "/admin-scroll-statistics".equals(path)) {
-            if (currentUser == null || currentUser.isBlank() || !"admin".equalsIgnoreCase(currentUser)) {
+            if (!isAdminUser(currentUser)) {
                 return Login_Page.html("Please log in as admin to view scroll statistics.");
             }
             String sortMode = normalizeSortMode(queryParams.get("sort"));
@@ -708,7 +805,7 @@ public class Web_Server {
             boolean ok = Database.checkLogin(username, password);
             if (ok) {
                 extraHeaders.add(buildSetCookieHeader(username));
-                if ("admin".equalsIgnoreCase(username)) {
+                if (isAdminUser(username)) {
                     return Admin_Dashboard.adminPage();
                 }
                 String fullName = Database.getName(username);
@@ -787,7 +884,7 @@ public class Web_Server {
         if (currentUser == null || currentUser.isBlank()) {
             return Login_Page.html("Please log in to view your admin profile.");
         }
-        if (!"admin".equalsIgnoreCase(currentUser)) {
+        if (!isAdminUser(currentUser)) {
             return Login_Page.html("Access denied: admin profile is only available to admin users.");
         }
         try {
@@ -883,7 +980,7 @@ public class Web_Server {
         if (currentUser == null || currentUser.isBlank()) {
             return Login_Page.html("Please log in to update your admin profile.");
         }
-        if (!"admin".equalsIgnoreCase(currentUser)) {
+        if (!isAdminUser(currentUser)) {
             return Login_Page.html("Access denied: only admins can update the admin profile.");
         }
 
@@ -1465,48 +1562,64 @@ public class Web_Server {
     }
 
     private static String handleDeleteUser(String query, String currentUser) {
-        // Check if user is admin
-        if (!"admin".equalsIgnoreCase(currentUser)) {
+        if (!isAdminUser(currentUser)) {
             return Login_Page.html("Access denied: Only admin users can delete users.");
         }
 
         Map<String, String> params = parseFormEncoded(query);
         String userIdStr = params.get("id");
-        
+
         if (userIdStr == null || userIdStr.trim().isEmpty()) {
-            return Admin_UserList.userListPage();
+            return renderUserListPage(currentUser, "No user specified for deletion.", false);
+        }
+
+        final int userId;
+        try {
+            userId = Integer.parseInt(userIdStr.trim());
+        } catch (NumberFormatException e) {
+            return renderUserListPage(currentUser, "Invalid user identifier.", false);
+        }
+
+        Database.UserRole targetUser;
+        try {
+            targetUser = Database.findUserRoleById(userId);
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return renderUserListPage(currentUser, "Unable to look up the selected user.", false);
+        }
+
+        if (targetUser == null) {
+            return renderUserListPage(currentUser, "The selected user no longer exists.", false);
+        }
+
+        if (targetUser.username() != null && targetUser.username().equalsIgnoreCase(currentUser)) {
+            return renderUserListPage(currentUser, "You cannot delete your own account.", false);
+        }
+
+        if (targetUser.userType() == 0) { // deleting an admin
+            int adminCount;
+            try {
+                adminCount = Database.countAdmins();
+            } catch (SQLException e) {
+                e.printStackTrace();
+                adminCount = 1;
+            }
+            if (adminCount <= 1) {
+                return renderUserListPage(currentUser, "Cannot delete the last remaining admin.", false);
+            }
         }
 
         try {
-            int userId = Integer.parseInt(userIdStr.trim());
-            
-            // Prevent admin from deleting themselves
-            if (userId == 1) { // Assuming admin has id 1
-                return Admin_UserList.userListPage();
-            }
-            
             boolean deleted = Admin_UserList.deleteUser(userId);
             if (deleted) {
-                // Redirect back to user list after successful deletion
-                return """
-                    <!doctype html>
-                    <html>
-                    <head>
-                        <meta http-equiv="refresh" content="0;url=/admin-user-list">
-                    </head>
-                    <body>
-                        <p>User deleted successfully. Redirecting...</p>
-                    </body>
-                    </html>
-                    """;
+                return redirectWithMessage("/admin-user-list",
+                        "Deleted user " + targetUser.username() + ".", true);
             } else {
-                return Admin_UserList.userListPage();
+                return renderUserListPage(currentUser, "The user could not be deleted.", false);
             }
-        } catch (NumberFormatException e) {
-            return Admin_UserList.userListPage();
         } catch (SQLException e) {
             e.printStackTrace();
-            return Admin_UserList.userListPage();
+            return renderUserListPage(currentUser, "Failed to delete user due to a database error.", false);
         }
     }
 }

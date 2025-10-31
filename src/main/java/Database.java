@@ -13,6 +13,7 @@ public class Database {
     public record ScrollSummary(int id, String title) {}
     public record ScrollDetails(int id, String title, String uploaderName, String createdAt) {}
     public static record ScrollListRow(int id, String title, String uploaderName, String createdAt) {}
+    public record UserRole(int id, String username, int userType) {}
     public static record ScrollDownloadRow(int id, String title, String uploaderName, String createdAt, int downloadCount) {}
 
 
@@ -188,6 +189,52 @@ public class Database {
             }
         }
         return 0L;
+    }
+
+    public static int countAdmins() throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) AS cnt FROM users WHERE user_type = 0");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt("cnt");
+            }
+        }
+        return 0;
+    }
+
+    public static boolean isAdmin(String username) throws SQLException {
+        if (username == null || username.isBlank()) {
+            return false;
+        }
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT user_type FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1")) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("user_type") == 0;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static UserRole findUserRoleById(int userId) throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement(
+                 "SELECT id, username, user_type FROM users WHERE id = ? LIMIT 1")) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new UserRole(
+                        rs.getInt("id"),
+                        rs.getString("username"),
+                        rs.getInt("user_type")
+                    );
+                }
+            }
+        }
+        return null;
     }
 
     public static java.util.List<ScrollDownloadRow> listAllScrollsWithDownloadCounts(String sortMode, int limit, int offset) throws SQLException {

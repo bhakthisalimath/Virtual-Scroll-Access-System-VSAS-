@@ -221,7 +221,7 @@ public class Logged_MyScrolls {
                     <a href="/upload" class="upload-btn">➕ Upload New Scroll</a>
                   </div>
                   <h1>My Scrolls</h1>
-                  <p class="subtitle">Logged in as %s</p>
+                  <p class="subtitle">Total scrolls uploaded: <strong>%d</strong></p>
                   %s
                   <div class="list">
                     %s
@@ -229,7 +229,7 @@ public class Logged_MyScrolls {
                 </body>
                 </html>
                 """.formatted(
-                        escape(username == null ? "unknown user" : username),
+                        rows == null ? 0 : rows.size(),
                         flashBlock,
                         cards.toString()
                 );

@@ -835,6 +835,14 @@ public class Web_Server {
             fullName.isEmpty() || password.isEmpty() || confirm.isEmpty()) {
             return Signup_Page.signupPage("Please fill in all fields.");
         }
+
+        // accepts: +614..., +1415..., +91..., 447..., 614..., etc.
+        if (!phone.matches("^\\+?[1-9]\\d{7,14}$")) {
+            return Signup_Page.signupPage(
+                    "Invalid phone number. Please enter a valid international number (e.g. +61412345678)."
+            );
+        }
+
         if (!password.equals(confirm)) {
             return Signup_Page.signupPage("Passwords do not match.");
         }

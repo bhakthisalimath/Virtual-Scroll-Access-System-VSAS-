@@ -932,15 +932,19 @@ public class Web_Server {
                 fullName.isEmpty() ? currentProfile.name() : fullName
             );
 
-            if (fullName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
-                return renderProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
-            }
+        if (fullName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
+            return renderProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
+        }
 
-            boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
-            if (changePassword) {
-                if (newPassword.length() < 8) {
-                    return renderProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
-                }
+        if (!phone.matches("\\d{10}")) {
+            return renderProfilePage(currentUser, null, "Phone number must be exactly 10 digits.", draftProfile);
+        }
+
+        boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
+        if (changePassword) {
+            if (newPassword.length() < 8) {
+                return renderProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
+            }
                 if (!newPassword.equals(confirmPassword)) {
                     return renderProfilePage(currentUser, null, "Password confirmation does not match.", draftProfile);
                 }
@@ -1012,14 +1016,18 @@ public class Web_Server {
                 fullName.isEmpty() ? currentProfile.name() : fullName
             );
 
-            if (fullName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
-                return renderAdminProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
-            }
+        if (fullName.isEmpty() || email.isEmpty() || phone.isEmpty()) {
+            return renderAdminProfilePage(currentUser, null, "Please fill in all required fields.", draftProfile);
+        }
 
-            boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
-            if (changePassword) {
-                if (newPassword.length() < 8) {
-                    return renderAdminProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
+        if (!phone.matches("\\d{10}")) {
+            return renderAdminProfilePage(currentUser, null, "Phone number must be exactly 10 digits.", draftProfile);
+        }
+
+        boolean changePassword = !newPassword.isEmpty() || !confirmPassword.isEmpty();
+        if (changePassword) {
+            if (newPassword.length() < 8) {
+                return renderAdminProfilePage(currentUser, null, "New password must be at least 8 characters long.", draftProfile);
                 }
                 if (!newPassword.equals(confirmPassword)) {
                     return renderAdminProfilePage(currentUser, null, "Password confirmation does not match.", draftProfile);

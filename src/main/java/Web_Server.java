@@ -112,6 +112,12 @@ public class Web_Server {
                         java.util.Collections.emptyList());
                     return;
                 }
+                String downloader = getCookieValue(headers, COOKIE_NAME);
+                try {
+                    Database.recordDownload(sid, downloader);
+                } catch (java.sql.SQLException e) {
+                    e.printStackTrace();
+                }
                 // send binary PDF download (NOT HTML)
                 sendPdfDownload(clientSocket, pdfPath, title);
                 return;
@@ -152,6 +158,32 @@ public class Web_Server {
             rawOut.flush();
         } catch (IOException e) {
             e.printStackTrace();
+        }
+    }
+
+    private static String normalizeSortMode(String candidate) {
+        if (candidate == null || candidate.isBlank()) {
+            return "date-desc";
+        }
+        String value = candidate.toLowerCase(Locale.ROOT);
+        return switch (value) {
+            case "name-asc", "name-desc",
+                 "date-asc", "date-desc",
+                 "uploader-asc", "uploader-desc",
+                 "downloads-asc", "downloads-desc" -> value;
+            default -> "date-desc";
+        };
+    }
+
+    private static int parsePositiveInt(String value, int defaultVal) {
+        if (value == null || value.isBlank()) {
+            return defaultVal;
+        }
+        try {
+            int parsed = Integer.parseInt(value.trim());
+            return parsed > 0 ? parsed : defaultVal;
+        } catch (NumberFormatException ignore) {
+            return defaultVal;
         }
     }
 
@@ -618,7 +650,42 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/admin-scroll-statistics".equals(path)) {
-            return Admin_ScrollStatistics.scrollStatisticsPage();
+            if (currentUser == null || currentUser.isBlank() || !"admin".equalsIgnoreCase(currentUser)) {
+                return Login_Page.html("Please log in as admin to view scroll statistics.");
+            }
+            String sortMode = normalizeSortMode(queryParams.get("sort"));
+            int pageSize = 20;
+            int totalScrolls = 0;
+            long totalDownloads = 0L;
+            try {
+                totalScrolls = Database.countAllScrolls();
+                totalDownloads = Database.countAllDownloads();
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+            }
+            int totalPages = totalScrolls == 0 ? 1 : (int) Math.ceil(totalScrolls / (double) pageSize);
+            int currentPage = parsePositiveInt(queryParams.get("page"), 1);
+            if (currentPage > totalPages) {
+                currentPage = totalPages;
+            }
+            int offset = (currentPage - 1) * pageSize;
+
+            java.util.List<Database.ScrollDownloadRow> rows;
+            try {
+                rows = Database.listAllScrollsWithDownloadCounts(sortMode, pageSize, offset);
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+                rows = java.util.Collections.emptyList();
+            }
+            return Admin_ScrollStatistics.scrollStatisticsPage(
+                rows,
+                sortMode,
+                currentPage,
+                totalPages,
+                totalScrolls,
+                totalDownloads,
+                pageSize
+            );
         }
 
         if ("GET".equals(verb) && "/register".equals(path)) {

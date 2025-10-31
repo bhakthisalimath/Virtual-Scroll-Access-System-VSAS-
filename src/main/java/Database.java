@@ -13,6 +13,7 @@ public class Database {
     public record ScrollSummary(int id, String title) {}
     public record ScrollDetails(int id, String title, String uploaderName, String createdAt) {}
     public static record ScrollListRow(int id, String title, String uploaderName, String createdAt) {}
+    public static record ScrollDownloadRow(int id, String title, String uploaderName, String createdAt, int downloadCount) {}
 
 
     public static Connection get() throws SQLException {
@@ -162,6 +163,86 @@ public class Database {
             ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 list.add(new ScrollSummary(rs.getInt("id"), rs.getString("title")));
+            }
+        }
+        return list;
+    }
+
+    public static int countAllScrolls() throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) AS cnt FROM scrolls");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getInt("cnt");
+            }
+        }
+        return 0;
+    }
+
+    public static long countAllDownloads() throws SQLException {
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) AS cnt FROM stats");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getLong("cnt");
+            }
+        }
+        return 0L;
+    }
+
+    public static java.util.List<ScrollDownloadRow> listAllScrollsWithDownloadCounts(String sortMode, int limit, int offset) throws SQLException {
+        if (limit <= 0) {
+            limit = 20;
+        }
+        if (offset < 0) {
+            offset = 0;
+        }
+        java.util.ArrayList<ScrollDownloadRow> list = new java.util.ArrayList<>();
+        String baseSql = """
+            SELECT s.id,
+                   s.title,
+                   COALESCE(u.name, 'Anonymous') AS uploader_name,
+                   s.created_at,
+                   COUNT(st.id) AS download_count
+            FROM scrolls s
+            LEFT JOIN users u ON u.id = s.uploader_id
+            LEFT JOIN stats st ON st.scroll_id = s.id
+            GROUP BY s.id, s.title, u.name, s.created_at
+        """;
+        String orderClause;
+        if ("name-asc".equalsIgnoreCase(sortMode)) {
+            orderClause = "ORDER BY LOWER(s.title) ASC, s.id ASC";
+        } else if ("name-desc".equalsIgnoreCase(sortMode)) {
+            orderClause = "ORDER BY LOWER(s.title) DESC, s.id DESC";
+        } else if ("date-asc".equalsIgnoreCase(sortMode)) {
+            orderClause = "ORDER BY s.created_at ASC, s.id ASC";
+        } else if ("uploader-asc".equalsIgnoreCase(sortMode)) {
+            orderClause = "ORDER BY LOWER(COALESCE(u.name, '')) ASC, s.id ASC";
+        } else if ("uploader-desc".equalsIgnoreCase(sortMode)) {
+            orderClause = "ORDER BY LOWER(COALESCE(u.name, '')) DESC, s.id DESC";
+        } else if ("downloads-asc".equalsIgnoreCase(sortMode)) {
+            orderClause = "ORDER BY download_count ASC, s.id ASC";
+        } else if ("downloads-desc".equalsIgnoreCase(sortMode)) {
+            orderClause = "ORDER BY download_count DESC, s.id DESC";
+        } else { // default
+            orderClause = "ORDER BY s.created_at DESC, s.id DESC";
+        }
+
+        String sql = baseSql + " " + orderClause + " LIMIT ? OFFSET ?";
+        try (Connection c = get();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setInt(1, limit);
+            ps.setInt(2, offset);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new ScrollDownloadRow(
+                        rs.getInt("id"),
+                        rs.getString("title"),
+                        rs.getString("uploader_name"),
+                        rs.getString("created_at"),
+                        rs.getInt("download_count")
+                    ));
+                }
             }
         }
         return list;
@@ -531,4 +612,32 @@ public class Database {
             return updated > 0;
         }
     }
+    
+    public static void recordDownload(int scrollId, String username) throws SQLException {
+        try (Connection c = get()) {
+            Integer userId = null;
+            if (username != null && !username.isBlank()) {
+                try (PreparedStatement ps = c.prepareStatement("SELECT id FROM users WHERE username = ? LIMIT 1")) {
+                    ps.setString(1, username);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            userId = rs.getInt("id");
+                        }
+                    }
+                }
+            }
+
+            try (PreparedStatement insert = c.prepareStatement(
+                    "INSERT INTO stats(scroll_id, user_id) VALUES (?, ?)")) {
+                insert.setInt(1, scrollId);
+                if (userId == null) {
+                    insert.setNull(2, Types.INTEGER);
+                } else {
+                    insert.setInt(2, userId);
+                }
+                insert.executeUpdate();
+            }
+        }
+    }
+
 }

@@ -344,7 +344,58 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/admin-browse-scrolls".equals(path)) {
-            return Admin_BrowseScrolls.browsePage();
+            String uploaderId = "";
+            String scrollId = "";
+            String name = "";
+            String uploadDate = "";
+            if (query != null && !query.isBlank()) {
+                for (String pair : query.split("&")) {
+                    String[] kv = pair.split("=", 2);
+                    if (kv.length == 2) {
+                        String key = java.net.URLDecoder.decode(kv[0], java.nio.charset.StandardCharsets.UTF_8);
+                        String val = java.net.URLDecoder.decode(kv[1], java.nio.charset.StandardCharsets.UTF_8);
+                        switch (key) {
+                            case "uploaderId" -> uploaderId = val;
+                            case "scrollId" -> scrollId = val;
+                            case "name" -> name = val;
+                            case "uploadDate" -> uploadDate = val;
+                        }
+                    }
+                }
+            }
+            java.util.List<Database.ScrollListRow> rows;
+            try {
+                rows = Database.listFilteredScrolls(uploaderId, scrollId, name, uploadDate);
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+                rows = java.util.Collections.emptyList();
+            }
+            java.util.List<String> anchors = new java.util.ArrayList<>();
+            for (Database.ScrollListRow r : rows) {
+                String title    = r.title() == null ? "(untitled)" : r.title();
+                String uploader = r.uploaderName() == null ? "Anonymous" : r.uploaderName();
+                String created  = r.createdAt() == null ? "" : r.createdAt();
+                int id          = r.id();
+                anchors.add("""
+                    <div class="card scroll-card">
+                    <a class="card-main" href="/scroll/%d/preview">
+                        <div class="card-title">%s</div>
+                        <div class="meta">
+                            <span>Uploader: %s</span>
+                            <span>%s</span>
+                        </div>
+                    </a>
+                    <form class="download-form" method="GET" action="/scroll/%d/download">
+                        <button type="submit" class="btn-small">Download</button>
+                    </form>
+                    </div>
+                """.formatted(id,
+                            escape(title),
+                            escape(uploader),
+                            escape(created),
+                            id));
+            }
+            return Admin_BrowseScrolls.pageWithFilters(uploaderId, scrollId, name, uploadDate, anchors);
         }
 
         if ("GET".equals(verb) && "/logged-browse".equals(path)) {
@@ -406,7 +457,47 @@ public class Web_Server {
         }
 
         if ("GET".equals(verb) && "/admin-my-scrolls".equals(path)) {
-            return Admin_MyScrolls.myScrollsPage();
+            java.util.List<Database.ScrollListRow> adminRows = java.util.Collections.emptyList();
+            try {
+                adminRows = Database.listScrollsForUser("admin");
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+            }
+            return Admin_MyScrolls.myScrollsPage(adminRows, null, true);
+        }
+
+        if ("POST".equals(verb) && "/admin-my-scrolls/rename".equals(path)) {
+            java.util.Map<String, String> form = parseFormEncoded(body);
+            String idStr = form.getOrDefault("id", "").trim();
+            String newTitle = form.getOrDefault("newTitle", "").trim();
+
+            int scrollId = -1;
+            try {
+                scrollId = Integer.parseInt(idStr);
+            } catch (NumberFormatException ignored) {}
+
+            boolean ok = false;
+            if (scrollId > 0 && !newTitle.isEmpty()) {
+                try {
+                    ok = Database.renameScrollForUser(scrollId, "admin", newTitle);
+                } catch (java.sql.SQLException e) {
+                    e.printStackTrace();
+                }
+            }
+
+            java.util.List<Database.ScrollListRow> adminRows;
+            try {
+                adminRows = Database.listScrollsForUser("admin");
+            } catch (java.sql.SQLException e) {
+                e.printStackTrace();
+                adminRows = java.util.Collections.emptyList();
+            }
+
+            if (ok) {
+                return Admin_MyScrolls.myScrollsPage(adminRows, "Scroll renamed successfully!", true);
+            } else {
+                return Admin_MyScrolls.myScrollsPage(adminRows, "Failed to rename scroll. Please try again.", false);
+            }
         }
 
         if ("GET".equals(verb) && "/my-scrolls".equals(path)) {

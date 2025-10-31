@@ -275,8 +275,7 @@ public class Logged_BrowseScrolls {
                 <a class="btn-secondary" href="/">Dashboard</a>
                 <a class="btn-secondary" href="/my-scrolls">My Scrolls</a>
                 <a class="btn-secondary" href="/logged-upload">Upload</a>
-                <a class="btn-secondary" href="/logged-browse">Browse</a>
-                <a class="btn-secondary" href="/logged-profile">Profile</a>
+                <a class="btn-secondary" href="/my-profile">Profile</a>
                 <a class="btn-secondary" href="/logout">Logout</a>
               </div>
             </div>

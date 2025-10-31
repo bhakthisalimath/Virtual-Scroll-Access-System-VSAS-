@@ -1,4 +1,4 @@
-# Virtual Scroll Acess System
+# Virtual Scroll Access System
 ### Team Members
 - ahan0638 ~ Allegra Handa Robles
 - smod0242 ~ Siya Modi

@@ -493,6 +493,39 @@ public class Web_Server {
             return handleDeleteUser(query, currentUser);
         }
 
+        if ("GET".equals(verb) && "/admin-set-user-type".equals(path)) {
+            if (currentUser == null || currentUser.isBlank() || !"admin".equalsIgnoreCase(currentUser)) {
+                return Login_Page.html("Access denied: Only admin users can change roles.");
+            }
+            Map<String, String> q = parseFormEncoded(query);
+            String idStr = q.getOrDefault("id", "").trim();
+            String toStr = q.getOrDefault("to", "").trim();
+            try {
+                int userId = Integer.parseInt(idStr);
+                int target = Integer.parseInt(toStr);
+                if (target != 0 && target != 1) target = 1;
+                try {
+                    Database.updateUserType(userId, target);
+                    // Redirect to appropriate dashboard based on target type
+                    String redirectUrl = (target == 0) ? "/admin-dashboard" : "/dashboard";
+                    return """
+                        <!doctype html>
+                        <html>
+                        <head>
+                          <meta http-equiv="refresh" content="0;url=%s">
+                        </head>
+                        <body>Updating role and redirecting to dashboard...</body>
+                        </html>
+                        """.formatted(redirectUrl);
+                } catch (SQLException e) {
+                    e.printStackTrace();
+                    return errorPage("Error", "Failed to update user type.");
+                }
+            } catch (NumberFormatException nfe) {
+                return errorPage("Invalid request", "Bad id or target user type.");
+            }
+        }
+
         if ("GET".equals(verb) && "/admin-scroll-statistics".equals(path)) {
             return Admin_ScrollStatistics.scrollStatisticsPage();
         }

@@ -219,6 +219,25 @@ public class Web_Server {
             return handleUpload(body, currentUser);
         }
 
+        if ("GET".equals(verb) && "/logged-upload".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in to upload scrolls.");
+            }
+            return Logged_UploadScrolls.uploadPage();
+        }
+
+        if ("POST".equals(verb) && "/logged-upload".equals(path)) {
+            return handleUpload(body, currentUser);
+        }
+
+    
+        if ("POST".equals(verb) && "/logged/delete-scroll".equals(path)) {
+            if (currentUser == null || currentUser.isBlank()) {
+                return Login_Page.html("Please log in to delete your scroll.");
+            }
+            return Logged_DeleteScroll.handle(body, currentUser);
+        }
+
         if ("GET".equals(verb) && "/guest".equals(path)) {
             return Guest_Dashboard.guestPage();
         }

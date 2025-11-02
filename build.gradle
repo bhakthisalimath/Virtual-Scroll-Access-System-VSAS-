@@ -17,7 +17,12 @@ sourceSets {
 }
 
 application {
-    mainClass = 'Web_Server' 
+    mainClass = 'Web_Server'
+}
+
+task resetAdminPassword(type: JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'ResetAdminPassword'
 }
 
 dependencies {

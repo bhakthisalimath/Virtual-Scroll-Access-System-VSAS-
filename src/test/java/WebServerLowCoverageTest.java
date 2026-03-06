@@ -110,15 +110,17 @@ public class WebServerLowCoverageTest {
         Path pdfFile = uploadsDir.resolve(scrollId + "_test_pdf_search.pdf");
         Files.writeString(pdfFile, "%PDF-1.4 test");
         
-        String result = (String) invokePrivate(
+        Object result = invokePrivate(
             "findPdfPath",
             new Class[]{int.class, String.class},
             scrollId, "Test PDF Search"
         );
         
-        // Result may be null if file matching logic differs, which is acceptable
-        // The important part is that the method executes without exceptions
-        assertNotNull("Method should return result or null gracefully", result == null ? "" : result);
+        // findPdfPath returns Path (or null), not String
+        if (result != null) {
+            assertTrue(result instanceof Path);
+            assertNotNull(((Path) result).toString());
+        }
     }
 
     // ==================== Tests for serveAvatar - 0% ====================

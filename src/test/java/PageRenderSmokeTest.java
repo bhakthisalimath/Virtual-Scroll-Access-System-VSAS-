@@ -27,7 +27,7 @@ public class PageRenderSmokeTest {
             true
         );
         assertTrue(html.contains("Sample Scroll"));
-        assertTrue(html.contains("rename-form"));
+        assertTrue(html.contains("inline-form"));
     }
 
     @Test
